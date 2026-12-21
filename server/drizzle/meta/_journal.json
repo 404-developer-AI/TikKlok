@@ -71,6 +71,13 @@
       "when": 1797858184709,
       "tag": "0009_clock_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797860332344,
+      "tag": "0010_counter_accruals",
+      "breakpoints": true
     }
   ]
 }

@@ -1,4 +1,4 @@
-import { defineMessages, type LeaveMailSettings } from "@tikklok/shared";
+import { defineMessages, type LeaveMailSettings, type LeaveMailSettingsDto } from "@tikklok/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { common } from "../i18n/common";
@@ -9,7 +9,14 @@ import { Alert, Field } from "./ui";
 const messages = defineMessages({
   en: {
     title: "Leave e-mails",
-    subtitle: "A new request or cancellation is mailed to everyone who may approve leave; the decision is mailed to the employee.",
+    subtitle: "A new request or cancellation is mailed to the recipients below; the decision is mailed to the employee.",
+    recipientsLabel: "New requests and cancellations go to",
+    recipientsAll: "Everyone who may approve leave",
+    recipientsAllDesc: "Now: {names}.",
+    recipientsSelected: "Only the people I tick",
+    recipientsSelectedDesc: "Only people who may approve leave can be ticked. Someone who loses that permission no longer gets mails.",
+    noApprovers: "Nobody may approve leave yet. Give someone the permission Approve leave under Roles.",
+    nobody: "nobody",
     setupBefore: "Sent with Microsoft Graph from the mailbox below. Give the app registration the",
     application: "application",
     setupMiddle: "permission",
@@ -23,7 +30,14 @@ const messages = defineMessages({
   },
   nl: {
     title: "Verlofmails",
-    subtitle: "Een nieuwe aanvraag of annulering gaat per mail naar iedereen die verlof mag goedkeuren; de beslissing gaat naar de werknemer.",
+    subtitle: "Een nieuwe aanvraag of annulering gaat per mail naar de ontvangers hieronder; de beslissing gaat naar de werknemer.",
+    recipientsLabel: "Nieuwe aanvragen en annuleringen gaan naar",
+    recipientsAll: "Iedereen die verlof mag goedkeuren",
+    recipientsAllDesc: "Nu: {names}.",
+    recipientsSelected: "Alleen de personen die ik aanvink",
+    recipientsSelectedDesc: "Alleen wie verlof mag goedkeuren, kan je aanvinken. Wie die permissie verliest, krijgt geen mails meer.",
+    noApprovers: "Nog niemand mag verlof goedkeuren. Geef iemand de permissie Verlof goedkeuren onder Rollen.",
+    nobody: "niemand",
     setupBefore: "Verstuurd met Microsoft Graph vanaf de mailbox hieronder. Geef de app-registratie de Microsoft Graph-permissie van het type",
     application: "application",
     setupMiddle: "",
@@ -42,17 +56,23 @@ export function LeaveMailSettingsCard() {
   const t = useT(messages);
   const c = useT(common);
   const queryClient = useQueryClient();
-  const q = useQuery({ queryKey: ["leave-mail-settings"], queryFn: () => api.get<LeaveMailSettings>("/api/admin/settings/leave-mail") });
+  const q = useQuery({ queryKey: ["leave-mail-settings"], queryFn: () => api.get<LeaveMailSettingsDto>("/api/admin/settings/leave-mail") });
   const [form, setForm] = useState<LeaveMailSettings | null>(null);
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (q.data) setForm(q.data);
+    if (q.data) {
+      const { approvers, ...settings } = q.data;
+      // Keep only people who may still approve, so a stale id does not block saving.
+      const ids = new Set(approvers.map((a) => a.id));
+      setForm({ ...settings, recipientUserIds: settings.recipientUserIds.filter((id) => ids.has(id)) });
+    }
   }, [q.data]);
 
   if (q.error) return <Alert kind="error">{errorMessage(q.error)}</Alert>;
-  if (!form) return null;
+  if (!form || !q.data) return null;
+  const approvers = q.data.approvers;
 
   async function save() {
     setBusy(true);
@@ -107,6 +127,47 @@ export function LeaveMailSettingsCard() {
           />
         </Field>
       </div>
+      <fieldset className="mail-recipients">
+        <legend>{t("recipientsLabel")}</legend>
+        {approvers.length === 0 && <Alert kind="warning">{t("noApprovers")}</Alert>}
+        <label className="check-row">
+          <input type="radio" name="leave-recipients" checked={form.recipients === "approvers"} onChange={() => setForm({ ...form, recipients: "approvers" })} />
+          <div>
+            {t("recipientsAll")}
+            <div className="desc">{t("recipientsAllDesc", { names: approvers.map((a) => a.displayName).join(", ") || t("nobody") })}</div>
+          </div>
+        </label>
+        <label className="check-row">
+          <input type="radio" name="leave-recipients" checked={form.recipients === "selected"} onChange={() => setForm({ ...form, recipients: "selected" })} />
+          <div>
+            {t("recipientsSelected")}
+            <div className="desc">{t("recipientsSelectedDesc")}</div>
+          </div>
+        </label>
+        {form.recipients === "selected" && (
+          <div className="mail-recipient-list">
+            {approvers.map((a) => (
+              <label key={a.id} className="check-row">
+                <input
+                  type="checkbox"
+                  className="checkbox"
+                  checked={form.recipientUserIds.includes(a.id)}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      recipientUserIds: e.target.checked ? [...form.recipientUserIds, a.id] : form.recipientUserIds.filter((id) => id !== a.id),
+                    })
+                  }
+                />
+                <div>
+                  {a.displayName}
+                  <div className="desc">{a.email}</div>
+                </div>
+              </label>
+            ))}
+          </div>
+        )}
+      </fieldset>
       <label className="check-row">
         <input type="checkbox" className="checkbox" checked={form.enabled} onChange={(e) => setForm({ ...form, enabled: e.target.checked })} />
         <div>{t("enabled")}</div>

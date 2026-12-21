@@ -98,9 +98,27 @@ export interface LeaveMailSettings {
   enabled: boolean;
   /** The mailbox the mails are sent from, e.g. noreply@example.com. */
   fromMailbox: string;
+  /**
+   * Who gets a new request or cancellation: everyone who may approve leave, or
+   * only the chosen approvers. A chosen person who loses the permission gets nothing.
+   */
+  recipients: "approvers" | "selected";
+  /** User ids for `selected`. */
+  recipientUserIds: string[];
 }
 
-export const DEFAULT_LEAVE_MAIL: LeaveMailSettings = { enabled: false, fromMailbox: "" };
+export const DEFAULT_LEAVE_MAIL: LeaveMailSettings = { enabled: false, fromMailbox: "", recipients: "approvers", recipientUserIds: [] };
+
+/** Someone who may approve leave and so can receive the request mails. */
+export interface LeaveApproverOption {
+  id: string;
+  displayName: string;
+  email: string;
+}
+
+export interface LeaveMailSettingsDto extends LeaveMailSettings {
+  approvers: LeaveApproverOption[];
+}
 
 /** Amount of a list of days in a counter's unit, rounded to 2 decimals. */
 export function leaveAmount(days: readonly LeaveDayAmount[], unit: CounterUnit): number {

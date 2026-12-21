@@ -14,6 +14,7 @@ import {
   type CounterTypeKey,
   type LeaveDayAmount,
   type LeaveMailSettings,
+  type LeaveMailSettingsDto,
   type LeavePortion,
   type LeavePreviewDto,
   type LeaveRequestDto,
@@ -30,7 +31,7 @@ import { audit } from "../lib/audit.js";
 import { HttpError, badRequest, conflict, forbidden, notFound } from "../lib/errors.js";
 import { tr } from "../lib/messages.js";
 import { getSetting, setSetting } from "../lib/settings.js";
-import { notifyDecision, notifyNewRequest, sendTestMail } from "../leave/mail.js";
+import { approvers, notifyDecision, notifyNewRequest, sendTestMail } from "../leave/mail.js";
 import { assertDaysOpen, assertRoom, countersFor, lockEmployeeLeave, plannedMinutes, requestDays, unitOf } from "../leave/model.js";
 
 type RequestRow = typeof schema.leaveRequests.$inferSelect;
@@ -62,6 +63,8 @@ const DayBody = z.object({
 });
 
 const MailBody = z.object({
+  recipients: z.enum(["approvers", "selected"], "pickFromList").default("approvers"),
+  recipientUserIds: z.array(z.uuid()).max(500).default([]),
   enabled: z.boolean(),
   fromMailbox: z.string().trim().max(200),
 });
@@ -185,14 +188,20 @@ export const leaveRoutes: FastifyPluginAsync = async (app) => {
     await assertPermission(req.user!.id, "leave.request");
     const employeeId = await employeeOfUser(req.user!.id);
     const year = z.object({ year: z.coerce.number().int().min(2000).max(2100).optional() }).parse(req.query).year ?? Number(todayLocal().slice(0, 4));
-    if (!employeeId) return { employeeId: null, year, counters: [], requests: [] };
+    if (!employeeId) return { employeeId: null, year, counters: [], next: { year: year + 1, counters: [] }, requests: [] };
     const rows = await db
       .select()
       .from(schema.leaveRequests)
       .where(eq(schema.leaveRequests.employeeId, employeeId))
       .orderBy(desc(schema.leaveRequests.createdAt))
       .limit(50);
-    return { employeeId, year, counters: await countersFor(employeeId, year), requests: await toDtos(rows) };
+    // The next year too: leave for next year can be requested now, against next year's balance.
+    const [counters, nextCounters, requests] = await Promise.all([
+      countersFor(employeeId, year),
+      countersFor(employeeId, year + 1),
+      toDtos(rows),
+    ]);
+    return { employeeId, year, counters, next: { year: year + 1, counters: nextCounters }, requests };
   });
 
   app.post("/api/leave/preview", { preHandler: requirePermission("leave.request") }, async (req): Promise<LeavePreviewDto> => {
@@ -434,9 +443,10 @@ export const leaveRoutes: FastifyPluginAsync = async (app) => {
 
   // --- E-mail settings ------------------------------------------------------
 
-  app.get("/api/admin/settings/leave-mail", { preHandler: requirePermission("settings.manage") }, async (req): Promise<LeaveMailSettings> => {
+  app.get("/api/admin/settings/leave-mail", { preHandler: requirePermission("settings.manage") }, async (req): Promise<LeaveMailSettingsDto> => {
     await assertPermission(req.user!.id, "settings.manage");
-    return getSetting("leaveMail");
+    const [settings, list] = await Promise.all([getSetting("leaveMail"), approvers(null)]);
+    return { ...settings, approvers: list.map(({ id, displayName, email }) => ({ id, displayName, email })) };
   });
 
   app.put("/api/admin/settings/leave-mail", { preHandler: requirePermission("settings.manage") }, async (req) => {
@@ -444,8 +454,15 @@ export const leaveRoutes: FastifyPluginAsync = async (app) => {
     const body = MailBody.parse(req.body);
     const fromMailbox = body.fromMailbox.toLowerCase();
     if ((body.enabled || fromMailbox) && !looksLikeMailbox(fromMailbox)) throw badRequest("mailboxInvalid");
+    let recipientUserIds: string[] = [];
+    if (body.recipients === "selected") {
+      const allowed = new Set((await approvers(null)).map((a) => a.id));
+      recipientUserIds = [...new Set(body.recipientUserIds)];
+      if (!recipientUserIds.length) throw badRequest("mailRecipientsEmpty");
+      if (recipientUserIds.some((id) => !allowed.has(id))) throw badRequest("mailRecipientNotApprover");
+    }
     const before = await getSetting("leaveMail");
-    const after = { enabled: body.enabled, fromMailbox };
+    const after = { enabled: body.enabled, fromMailbox, recipients: body.recipients, recipientUserIds };
     await setSetting("leaveMail", after, req.user!.id);
     await audit(req, "settings.changed", { type: "settings", id: "leaveMail" }, { before, after });
     return after;

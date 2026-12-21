@@ -42,6 +42,10 @@ const PERMISSIONS_NL: Record<PermissionKey, { label: string; description: string
     label: "Startsaldo van tellers instellen",
     description: "Het startsaldo van de tellers van een werknemer instellen aan het begin van het jaar.",
   },
+  "employees.accruals": {
+    label: "Automatische tellerverhogingen beheren",
+    description: "Regels instellen die elke maand iets bij een teller van werknemers optellen (bijvoorbeeld één ADV-dag op betaalde inhaalrust), ze opvolgen en een maand ongedaan maken.",
+  },
   "employees.documents.view": { label: "Documenten bekijken", description: "De documenten van een werknemer bekijken en downloaden." },
   "employees.documents.manage": { label: "Documenten beheren", description: "Documenten van een werknemer uploaden en verwijderen." },
   "equipment.view": {

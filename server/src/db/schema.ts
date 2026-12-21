@@ -534,3 +534,45 @@ export const leaveDays = pgTable(
     check("leave_days_minutes", sql`${t.minutes} > 0 AND ${t.minutes} <= 1440`),
   ],
 );
+
+/** Rules that add to a counter of employees every month (e.g. one ADV day). */
+export const counterAccrualRules = pgTable("counter_accrual_rules", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  active: boolean("active").notNull().default(true),
+  counterType: text("counter_type").notNull(),
+  amount: numeric("amount", { precision: 8, scale: 2, mode: "number" }).notNull(),
+  /** First month, "YYYY-MM". */
+  fromMonth: text("from_month").notNull(),
+  scope: text("scope").notNull().default("all"),
+  employeeIds: jsonb("employee_ids").$type<string[]>().notNull().default([]),
+  /** Months ("YYYY-MM") that were undone; the job does not add them again. */
+  skippedMonths: jsonb("skipped_months").$type<string[]>().notNull().default([]),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+/** One automatic increase: one employee, one rule, one month. */
+export const counterAccruals = pgTable(
+  "counter_accruals",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    employeeId: uuid("employee_id")
+      .notNull()
+      .references(() => employees.id, { onDelete: "cascade" }),
+    ruleId: uuid("rule_id")
+      .notNull()
+      .references(() => counterAccrualRules.id, { onDelete: "restrict" }),
+    counterType: text("counter_type").notNull(),
+    /** "YYYY-MM" */
+    month: text("month").notNull(),
+    year: integer("year").notNull(),
+    amount: numeric("amount", { precision: 8, scale: 2, mode: "number" }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("counter_accruals_employee_rule_month_idx").on(t.employeeId, t.ruleId, t.month),
+    index("counter_accruals_employee_year_idx").on(t.employeeId, t.year),
+  ],
+);

@@ -189,6 +189,10 @@ export interface CounterDto {
   earnedDays?: { date: string; name: string }[];
   /** Paid public holiday only: whether a holiday template is linked for this year. */
   holidaysLinked?: boolean;
+  /** Added by automatic monthly increases this year (part of `remaining`, not of `earned`). */
+  accrued: number;
+  /** The months ("YYYY-MM") with an automatic increase this year. */
+  accruedMonths: string[];
   /** Filled by the leave module (planned); 0 until then. */
   requested: number;
   approved: number;

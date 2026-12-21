@@ -9,12 +9,24 @@ export interface MyLeave {
   employeeId: string | null;
   year: number;
   counters: CounterDto[];
+  /** The counters of the year after `year`. */
+  next: { year: number; counters: CounterDto[] };
   requests: LeaveRequestDto[];
 }
 
 /** The signed-in employee's counters and requests (home page and leave page share it). */
 export function useMyLeave(enabled = true) {
   return useQuery({ queryKey: ["leave", "me"], queryFn: () => api.get<MyLeave>("/api/leave/me"), enabled });
+}
+
+/** The counters of any year, for a request in a year further ahead. */
+export function useLeaveYear(year: number, enabled: boolean) {
+  return useQuery({ queryKey: ["leave", "me", year], queryFn: () => api.get<MyLeave>(`/api/leave/me?year=${year}`), enabled });
+}
+
+/** True when a counter has a balance or a pending request. */
+export function hasBalance(counters: CounterDto[]): boolean {
+  return counters.some((c) => c.remaining !== 0 || c.requested !== 0);
 }
 
 /** Counters with a balance or a pending request; counters at 0 are left out. */

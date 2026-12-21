@@ -188,6 +188,18 @@ anyone has an account.
   the year; requested, approved and remaining follow from leave (see *Leave*).
   `employee_counters` stores one row per employee, counter and year; no row
   means a start balance of 0.
+- Automatic counter increases (`employees.accruals`, *Planning → Counters*):
+  a rule in `counter_accrual_rules` adds an amount to one counter at the
+  start of every month, for all employees, only some or all but some. An
+  hourly job (`server/src/leave/accruals.ts`, also run right after a rule
+  changes) writes one `counter_accruals` row per employee, rule and month
+  (unique, so it never adds twice) for every month from the rule's first
+  month up to the current month, for employees in service on the 1st. It
+  catches up after downtime. Undoing a month deletes its rows and records the
+  month in `skipped_months`, so the job does not add it again; restoring
+  removes it from that list. A rule that has added something cannot be
+  deleted, only turned off. The increases count in *remaining* and show as
+  *added* on the employee's counters.
 - The payroll export to keep supporting is the social secretariat's
   `RegisterTime` XML, one file per month:
   - `CreationDate`, `DateRange` (`From`, `To`) and `CostCenterType`;
@@ -430,7 +442,9 @@ day, counter usage), `server/src/leave/mail.ts`, `server/src/routes/leave.ts`,
   that are not at 0.
 - **E-mail** (`leaveMail` setting, `settings.manage`): a new request or
   cancellation is mailed to every active user with `leave.approve` (except the
-  requester), the decision to the employee, in each recipient's language, as
+  requester), or, when the admin chose *only the people I tick*
+  (`recipients: "selected"`), to those of them in `recipientUserIds`; someone
+  who loses `leave.approve` gets nothing. The decision to the employee, in each recipient's language, as
   plain text. Sent with Graph `sendMail` (application permission `Mail.Send`)
   from the mailbox the admin sets. Sending runs after the change is saved and
   never makes it fail; failures are logged and audited as `leave.mail_failed`.

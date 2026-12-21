@@ -3,6 +3,18 @@
 Versions older than the three most recent ones, moved here from
 [CHANGELOG.md](../CHANGELOG.md). Newest first, same format.
 
+## [0.2.4] - 2026-12-21
+
+### Added
+
+- **IP blocking** under *Administration → IP blocking*. TikKlok notices vulnerability scanners and abuse per IP address. Scanner probes from an address that never signed in are blocked automatically for 24 hours; too many rejected requests, missing security headers or failed sign-ins become a proposal that an admin blocks, allows or dismisses. Admins can also block or allow an address by hand and change the limits. The menu shows how many addresses wait for a decision. New permissions *View IP blocking* and *Manage IP blocking* (only the Admin role has them).
+- `sudo tikklok ip-unblock <ip>` and `sudo tikklok ip-unblock-all` on the server, for when an admin is locked out.
+- Counter *Recuperation* (hours). It has no payroll code of its own: time taken counts as hours worked in the payroll export (0000), as set up at the social secretariat. The *Counters* page shows it as *Counts as work*.
+
+### Changed
+
+- Refused sign-ins (turned-off account, Microsoft sign-in cancelled or failed, wrong tenant or e-mail domain) are now written to the audit log as `auth.login_refused` with the reason.
+
 ## [0.2.3] - 2026-12-21
 
 ### Added
@@ -76,6 +88,7 @@ Do not install this version; use 0.2.1.
 - CI: typecheck, build, check that migrations match the schema, check for real e-mail addresses and secrets, gitleaks.
 - Documentation: architecture, deployment, roadmap, changelog, CLAUDE.md.
 
+[0.2.4]: https://github.com/404-developer-AI/TikKlok/compare/v0.2.3...v0.2.4
 [0.2.3]: https://github.com/404-developer-AI/TikKlok/compare/v0.2.2...v0.2.3
 [0.2.2]: https://github.com/404-developer-AI/TikKlok/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/404-developer-AI/TikKlok/compare/v0.2.0...v0.2.1

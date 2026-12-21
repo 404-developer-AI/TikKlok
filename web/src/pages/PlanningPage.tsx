@@ -1,3 +1,4 @@
+import { AccrualsCard } from "../components/AccrualsCard";
 import {
   PLANNING_LIMITS as L,
   WEEKDAYS,
@@ -36,6 +37,7 @@ const messages = defineMessages({
     tabHolidays: "Public holidays",
     tabEmployees: "Employees",
     tabClock: "Time clock",
+    tabCounters: "Counters",
     autoTitle: "Automatic clock-out",
     autoText: "A clock that is still open at this time closes automatically. The day is marked Not clocked out in Hours and counts no hours until the employee or HR fills in the real end time. Someone who clocks in later than this time is closed at 23:59.",
     autoOn: "Close open clocks automatically",
@@ -98,6 +100,7 @@ const messages = defineMessages({
     tabHolidays: "Feestdagen",
     tabEmployees: "Werknemers",
     tabClock: "Tikklok",
+    tabCounters: "Tellers",
     autoTitle: "Automatisch uittikken",
     autoText: "Een klok die op dit uur nog open staat, sluit automatisch. De dag krijgt in Prestaties de markering Niet uitgetikt en telt geen uren tot de werknemer of HR de echte eindtijd invult. Wie later dan dit uur intikt, wordt om 23:59 uitgetikt.",
     autoOn: "Open klokken automatisch sluiten",
@@ -155,8 +158,8 @@ const messages = defineMessages({
   },
 });
 
-type Tab = "schedules" | "holidays" | "employees" | "clock";
-const TABS = { schedules: "tabSchedules", holidays: "tabHolidays", employees: "tabEmployees", clock: "tabClock" } as const;
+type Tab = "schedules" | "holidays" | "employees" | "clock" | "counters";
+const TABS = { schedules: "tabSchedules", holidays: "tabHolidays", employees: "tabEmployees", clock: "tabClock", counters: "tabCounters" } as const;
 
 /** Short weekday names in the user's language (1 Jan 2024 was a Monday). */
 function useWeekdayNames(style: "short" | "long" = "short"): Record<Weekday, string> {
@@ -180,7 +183,7 @@ export function PlanningPage({ me }: { me: MeResponse }) {
     <>
       <PageHeader title={t("title")} subtitle={t("subtitle")} />
       <div className="tabs" role="tablist">
-        {(Object.keys(TABS) as Tab[]).map((k) => (
+        {(Object.keys(TABS) as Tab[]).filter((k) => k !== "counters" || can(me, "employees.accruals")).map((k) => (
           <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "active" : ""} onClick={() => setTab(k)}>
             {t(TABS[k])}
           </button>
@@ -195,6 +198,7 @@ export function PlanningPage({ me }: { me: MeResponse }) {
           <ClockRulesCard canManage={canManage} />
         </>
       )}
+      {tab === "counters" && can(me, "employees.accruals") && <AccrualsCard />}
     </>
   );
 }

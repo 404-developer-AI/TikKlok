@@ -16,7 +16,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, NavLink, Navigate, Route, Routes, useParams } from "react-router";
 import { Alert, Dialog, Field, Icon, Loading, initials } from "../components/ui";
-import { useT } from "../i18n";
+import { useLocale, useT } from "../i18n";
 import { useCatalog } from "../i18n/catalog";
 import { common } from "../i18n/common";
 import { api, errorMessage } from "../lib/api";
@@ -86,6 +86,7 @@ const messages = defineMessages({
     countersIntro: "Leave balances for the calendar year.",
     noHolidayTemplate: "No public holiday template is linked for {year}, so public holidays on a day off are not added. Link one under Planning → Employees.",
     earnedDaysNote: "{counter} {n}: public holidays on a day off — {days}.",
+    accruedNote: "{counter} {n}: automatic monthly increase — {months}.",
     countersSetStart: "Set the start balance at the beginning of the year.",
     countersLater: "Requested and approved amounts come from leave requests and the leave entered on days in Hours.",
     previousYear: "Previous year",
@@ -95,7 +96,7 @@ const messages = defineMessages({
     start: "Start",
     requested: "Requested",
     earned: "Added",
-    earnedTitle: "Paid public holiday: public holidays on a day off (weekend or no planning). Recuperation: the difference of approved days in Hours (overtime adds, short time takes away).",
+    earnedTitle: "Paid public holiday: public holidays on a day off (weekend or no planning). Recuperation: the difference of approved days in Hours (overtime adds, short time takes away). Plus automatic monthly increases (Planning → Counters).",
     approved: "Approved",
     remaining: "Remaining",
     unit: "Unit",
@@ -182,6 +183,7 @@ const messages = defineMessages({
     countersIntro: "Verlofsaldo's voor het kalenderjaar.",
     noHolidayTemplate: "Er is geen feestdagentemplate gekoppeld voor {year}, dus feestdagen op een vrije dag komen er niet bij. Koppel er een onder Planning → Werknemers.",
     earnedDaysNote: "{counter} {n}: feestdagen op een vrije dag — {days}.",
+    accruedNote: "{counter} {n}: automatische maandelijkse verhoging — {months}.",
     countersSetStart: "Vul het startsaldo in aan het begin van het jaar.",
     countersLater: "Aangevraagde en goedgekeurde hoeveelheden komen uit de verlofaanvragen en het verlof dat op dagen in Prestaties staat.",
     previousYear: "Vorig jaar",
@@ -191,7 +193,7 @@ const messages = defineMessages({
     start: "Start",
     requested: "Aangevraagd",
     earned: "Bijgekomen",
-    earnedTitle: "Betaalde feestdag: feestdagen op een vrije dag (weekend of niet gepland). Recuperatie: het verschil van goedgekeurde dagen in Prestaties (overuren erbij, minuren eraf).",
+    earnedTitle: "Betaalde feestdag: feestdagen op een vrije dag (weekend of niet gepland). Recuperatie: het verschil van goedgekeurde dagen in Prestaties (overuren erbij, minuren eraf). Plus automatische maandelijkse verhogingen (Planning → Tellers).",
     approved: "Goedgekeurd",
     remaining: "Resterend",
     unit: "Eenheid",
@@ -612,6 +614,11 @@ function CountersSection({ employeeId, canManage }: { employeeId: string; canMan
   const cat = useCatalog();
   const f = useFormat();
   const fmt = (n: number) => f.number(n, 2);
+  const locale = useLocale();
+  const monthShort = (m: string) => {
+    const [y, mo] = m.split("-").map(Number);
+    return new Date(Date.UTC(y!, mo! - 1, 1)).toLocaleDateString(locale, { month: "short", timeZone: "UTC" });
+  };
 
   return (
     <>
@@ -665,7 +672,7 @@ function CountersSection({ employeeId, canManage }: { employeeId: string; canMan
                     )}
                   </td>
                   <td className="num">{fmt(x.openingBalance)}</td>
-                  <td className="num">{x.earned > 0 ? `+${fmt(x.earned)}` : fmt(x.earned)}</td>
+                  <td className="num">{x.earned + x.accrued > 0 ? `+${fmt(x.earned + x.accrued)}` : fmt(x.earned + x.accrued)}</td>
                   <td className="num hide-mobile">{fmt(x.requested)}</td>
                   <td className="num hide-mobile">{fmt(x.approved)}</td>
                   <td className="num">
@@ -693,6 +700,17 @@ function CountersSection({ employeeId, canManage }: { employeeId: string; canMan
               counter: cat.counter(x.type, x.label),
               n: `+${x.earnedDays!.length}`,
               days: x.earnedDays!.map((d) => `${f.date(d.date)} ${d.name}`).join(", "),
+            })}
+          </p>
+        ))}
+      {counters.data
+        ?.filter((x) => x.accrued !== 0)
+        .map((x) => (
+          <p key={`acc-${x.type}`} className="caption" style={{ marginTop: 8 }}>
+            {t("accruedNote", {
+              counter: cat.counter(x.type, x.label),
+              n: `+${fmt(x.accrued)}`,
+              months: x.accruedMonths.map(monthShort).join(", "),
             })}
           </p>
         ))}

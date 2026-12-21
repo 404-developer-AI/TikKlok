@@ -19,6 +19,7 @@ import {
 import { and, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../db/index.js";
 import { badRequest, conflict } from "../lib/errors.js";
+import { accruedFor } from "./accruals.js";
 import { blocksFor, computeDays, holidayReplacementDays, loadAssignments, loadHolidays, loadTimeData } from "../time/model.js";
 
 type Exec = Db | Tx;
@@ -221,7 +222,7 @@ export async function approvedDifferenceHours(employeeId: string, year: number):
 
 /** Every counter of an employee for a year: start balance, earned, requested, approved and remaining. */
 export async function countersFor(employeeId: string, year: number): Promise<CounterDto[]> {
-  const [rows, replacementDays, recuperation, usage] = await Promise.all([
+  const [rows, replacementDays, recuperation, usage, accrued] = await Promise.all([
     db
       .select()
       .from(schema.employeeCounters)
@@ -231,6 +232,8 @@ export async function countersFor(employeeId: string, year: number): Promise<Cou
     // Overtime adds to recuperation, short time takes from it.
     approvedDifferenceHours(employeeId, year),
     counterUsage(employeeId, year),
+    // Automatic monthly increases (for example one ADV day per month).
+    accruedFor(employeeId, year),
   ]);
   return COUNTER_TYPES.map((t) => {
     const openingBalance = rows.find((r) => r.counterType === t.key)?.openingBalance ?? 0;
@@ -249,7 +252,9 @@ export async function countersFor(employeeId: string, year: number): Promise<Cou
       ...(paid ? { earnedDays: replacementDays.days, holidaysLinked: replacementDays.linked } : {}),
       requested,
       approved,
-      remaining: Math.round((openingBalance + earned - approved) * 100) / 100,
+      accrued: accrued.get(t.key)?.total ?? 0,
+      accruedMonths: accrued.get(t.key)?.months ?? [],
+      remaining: Math.round((openingBalance + earned + (accrued.get(t.key)?.total ?? 0) - approved) * 100) / 100,
     };
   });
 }

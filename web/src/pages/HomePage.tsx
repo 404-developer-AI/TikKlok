@@ -1,6 +1,6 @@
 import { defineMessages, type MeResponse } from "@tikklok/shared";
 import { Link } from "react-router";
-import { LeaveCounters, useMyLeave } from "../components/LeaveCounters";
+import { LeaveCounters, hasBalance, useMyLeave } from "../components/LeaveCounters";
 import { Alert, Icon, PageHeader } from "../components/ui";
 import { useCatalog } from "../i18n/catalog";
 import { leaveMessages, useLeaveAmount } from "../i18n/leave";
@@ -73,13 +73,24 @@ function LeaveCard() {
   return (
     <div className="card">
       <div className="card-header">
-        <h4 style={{ margin: 0 }}>{l("countersTitle")}</h4>
+        <h4 style={{ margin: 0 }}>
+          {l("countersTitle")} {q.data.year}
+        </h4>
         <Link className="btn btn-secondary" to="/leave">
           <Icon name="beach_access" />
           {t("openLeave")}
         </Link>
       </div>
       <LeaveCounters counters={q.data.counters} />
+      {/* Next year only once something is on it, so the home page stays calm. */}
+      {hasBalance(q.data.next.counters) && (
+        <>
+          <h5 style={{ marginTop: 16 }}>
+            {l("countersTitle")} {q.data.next.year}
+          </h5>
+          <LeaveCounters counters={q.data.next.counters} />
+        </>
+      )}
       {waiting.length > 0 && (
         <>
           <h5 style={{ marginTop: 16 }}>{t("openRequests")}</h5>

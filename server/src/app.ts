@@ -18,6 +18,7 @@ import { adminRoutes } from "./routes/admin.js";
 import { authRoutes } from "./routes/auth.js";
 import { employeeRoutes } from "./routes/employees.js";
 import { equipmentRoutes } from "./routes/equipment.js";
+import { accrualRoutes } from "./routes/accruals.js";
 import { planningRoutes } from "./routes/planning.js";
 import { securityRoutes } from "./routes/security.js";
 import { timeRoutes } from "./routes/time.js";
@@ -131,6 +132,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(equipmentRoutes);
   await app.register(securityRoutes);
   await app.register(planningRoutes);
+  await app.register(accrualRoutes);
   await app.register(timeRoutes);
   await app.register(leaveRoutes);
   await app.register(clockRuleRoutes);

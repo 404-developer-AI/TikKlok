@@ -181,17 +181,25 @@ function MyLeaveSection() {
 
   return (
     <>
-      <div className="card">
-        <div className="card-header">
-          <h4 style={{ margin: 0 }}>
+      <div className="row" style={{ marginBottom: 12, justifyContent: "flex-end" }}>
+        <button className="btn btn-primary" onClick={() => setRequesting(true)}>
+          <Icon name="add" />
+          {t("request")}
+        </button>
+      </div>
+      <div className="leave-years">
+        <div className="card">
+          <h4>
             {l("countersTitle")} {data.year}
           </h4>
-          <button className="btn btn-primary" onClick={() => setRequesting(true)}>
-            <Icon name="add" />
-            {t("request")}
-          </button>
+          <LeaveCounters counters={data.counters} />
         </div>
-        <LeaveCounters counters={data.counters} />
+        <div className="card">
+          <h4>
+            {l("countersTitle")} {data.next.year}
+          </h4>
+          <LeaveCounters counters={data.next.counters} />
+        </div>
       </div>
       {error && <Alert kind="error">{error}</Alert>}
       <h4>{t("yourRequests")}</h4>
@@ -239,7 +247,12 @@ function MyLeaveSection() {
           </div>
         </div>
       )}
-      {requesting && <LeaveRequestDialog counters={data.counters} onClose={() => setRequesting(false)} />}
+      {requesting && (
+        <LeaveRequestDialog
+          countersByYear={{ [data.year]: data.counters, [data.next.year]: data.next.counters }}
+          onClose={() => setRequesting(false)}
+        />
+      )}
       {cancelling && (
         <NoteDialog
           title={t("cancelTitle")}

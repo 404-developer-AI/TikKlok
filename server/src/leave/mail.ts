@@ -33,6 +33,8 @@ export interface MailRequest {
 }
 
 interface Recipient {
+  id?: string;
+  displayName?: string;
   email: string;
   language: UiLanguage;
 }
@@ -60,9 +62,9 @@ function describe(lang: UiLanguage, r: MailRequest): MessageVars {
 }
 
 /** Active users that may approve leave (directly or through a group), except `exceptUserId`. */
-async function approvers(exceptUserId: string | null): Promise<Recipient[]> {
-  const result = await db.execute<{ email: string; ui_language: string }>(sql`
-    SELECT u.email, u.ui_language FROM users u
+export async function approvers(exceptUserId: string | null): Promise<Required<Recipient>[]> {
+  const result = await db.execute<{ id: string; display_name: string; email: string; ui_language: string }>(sql`
+    SELECT u.id, u.display_name, u.email, u.ui_language FROM users u
     WHERE u.is_active AND u.id IS DISTINCT FROM ${exceptUserId} AND u.id IN (
       SELECT ur.user_id FROM user_roles ur JOIN role_permissions rp ON rp.role_id = ur.role_id
       WHERE rp.permission = 'leave.approve'
@@ -71,7 +73,10 @@ async function approvers(exceptUserId: string | null): Promise<Recipient[]> {
       JOIN role_permissions rp ON rp.role_id = gr.role_id
       WHERE rp.permission = 'leave.approve'
     )`);
-  return result.rows.filter((r) => r.email).map((r) => ({ email: r.email, language: isUiLanguage(r.ui_language) ? r.ui_language : "en" }));
+  return result.rows
+    .filter((r) => r.email)
+    .map((r) => ({ id: r.id, displayName: r.display_name, email: r.email, language: isUiLanguage(r.ui_language) ? r.ui_language : "en" }))
+    .sort((a, b) => a.displayName.localeCompare(b.displayName));
 }
 
 async function deliver(
@@ -103,7 +108,10 @@ function background(log: FastifyBaseLogger, run: () => Promise<void>): void {
 
 export function notifyNewRequest(log: FastifyBaseLogger, r: MailRequest, employeeName: string, employeeUserId: string): void {
   background(log, async () => {
-    const recipients = await approvers(employeeUserId);
+    const settings = await getSetting("leaveMail");
+    const all = await approvers(employeeUserId);
+    // Only the chosen approvers, if the settings say so; they must still be allowed to approve.
+    const recipients = settings.recipients === "selected" ? all.filter((a) => settings.recipientUserIds.includes(a.id)) : all;
     await deliver(log, r.id, recipients, (lang, link) => {
       const vars = { ...describe(lang, r), name: employeeName, link, comment: r.comment ? translate(lang, "mailComment", { text: r.comment }) : "" };
       const cancel = r.kind === "cancel";

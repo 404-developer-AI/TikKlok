@@ -14,13 +14,14 @@ import { leaveMessages, useLeaveAmount } from "../i18n/leave";
 import { useT } from "../i18n";
 import { api, errorMessage } from "../lib/api";
 import { useFormat } from "../lib/format";
+import { useLeaveYear } from "./LeaveCounters";
 import { Alert, Dialog, Field } from "./ui";
 
 const messages = defineMessages({
   en: {
     title: "Request leave",
     counter: "Counter",
-    remainingNow: "{n} remaining",
+    remainingNow: "{n} remaining in {year}",
     from: "From",
     to: "To",
     portion: "How much",
@@ -39,7 +40,7 @@ const messages = defineMessages({
   nl: {
     title: "Verlof aanvragen",
     counter: "Teller",
-    remainingNow: "{n} resterend",
+    remainingNow: "{n} resterend in {year}",
     from: "Van",
     to: "Tot en met",
     portion: "Hoeveel",
@@ -67,7 +68,14 @@ function minutesOf(text: string): number | null {
   return text.trim() && Number.isFinite(n) && n > 0 ? Math.round(n * 60) : null;
 }
 
-export function LeaveRequestDialog({ counters, onClose }: { counters: CounterDto[]; onClose: () => void }) {
+export function LeaveRequestDialog({
+  countersByYear,
+  onClose,
+}: {
+  /** Counters per year that are already loaded (this year and next year). */
+  countersByYear: Record<number, CounterDto[]>;
+  onClose: () => void;
+}) {
   const t = useT(messages);
   const l = useT(leaveMessages);
   const c = useT(common);
@@ -75,9 +83,16 @@ export function LeaveRequestDialog({ counters, onClose }: { counters: CounterDto
   const f = useFormat();
   const amount = useLeaveAmount();
   const queryClient = useQueryClient();
+  const [from, setFrom] = useState(today);
+  // The balances shown follow the year of the start date (a request stays within one year).
+  const loadedYears = Object.keys(countersByYear).map(Number).sort();
+  const parsedYear = Number(from.slice(0, 4));
+  const year = from && parsedYear >= 2000 && parsedYear <= 2100 ? parsedYear : loadedYears[0]!;
+  const other = useLeaveYear(year, !countersByYear[year]);
+  const counters = countersByYear[year] ?? other.data?.counters ?? countersByYear[loadedYears[0]!]!;
+  const balanceKnown = Boolean(countersByYear[year] ?? other.data);
   const options = counters.filter((x) => (REQUESTABLE_COUNTERS as readonly string[]).includes(x.type));
   const [counterType, setCounterType] = useState(options[0]?.type ?? "statutory_holiday");
-  const [from, setFrom] = useState(today);
   const [to, setTo] = useState(today);
   const [portion, setPortion] = useState<LeavePortion>("full");
   const [hours, setHours] = useState("");
@@ -134,7 +149,8 @@ export function LeaveRequestDialog({ counters, onClose }: { counters: CounterDto
           <select id="lr-counter" className="input" value={counterType} onChange={(e) => setCounterType(e.target.value as typeof counterType)}>
             {options.map((o) => (
               <option key={o.type} value={o.type}>
-                {cat.counter(o.type, o.label)} · {t("remainingNow", { n: amount(o.remaining, o.unit) })}
+                {cat.counter(o.type, o.label)}
+                {balanceKnown ? ` · ${t("remainingNow", { n: amount(o.remaining, o.unit), year })}` : ""}
               </option>
             ))}
           </select>

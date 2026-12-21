@@ -52,6 +52,13 @@ export const PERMISSIONS = [
     requires: ["employees.view"],
   },
   {
+    key: "employees.accruals",
+    group: "Employees",
+    label: "Manage automatic counter increases",
+    description: "Set rules that add to a counter of employees every month (for example one ADV day on paid compensatory rest), follow them and undo a month.",
+    requires: ["employees.view"],
+  },
+  {
     key: "employees.documents.view",
     group: "Employees",
     label: "View documents",
