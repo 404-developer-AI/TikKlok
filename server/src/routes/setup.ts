@@ -11,6 +11,7 @@ import { MIN_PASSWORD_LENGTH, hashPassword } from "../auth/password.js";
 import { adminRoleId } from "../auth/rbac.js";
 import { createSession } from "../auth/session.js";
 import { config } from "../config.js";
+import { recordSignal } from "../security/detector.js";
 import { db, schema } from "../db/index.js";
 import { audit } from "../lib/audit.js";
 import { safeEqual } from "../lib/crypto.js";
@@ -42,6 +43,7 @@ export const setupRoutes: FastifyPluginAsync = async (app) => {
     async (req, reply) => {
       const body = SetupBody.parse(req.body);
       if (config.setupToken && !safeEqual(body.token ?? "", config.setupToken)) {
+        recordSignal(req.ip, "failed_login");
         throw new HttpError(403, "bad_setup_token", "badSetupToken");
       }
       if (config.isProd && !config.setupToken) {

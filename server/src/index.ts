@@ -3,12 +3,14 @@ import { syncBuiltInRoles } from "./auth/rbac.js";
 import { purgeExpiredSessions } from "./auth/session.js";
 import { config } from "./config.js";
 import { pool, runMigrations } from "./db/index.js";
+import { startIpBlocking } from "./security/service.js";
 
 const app = await buildApp();
 
 await runMigrations();
 await syncBuiltInRoles();
 await purgeExpiredSessions();
+await startIpBlocking(app.log);
 setInterval(() => void purgeExpiredSessions().catch((err) => app.log.error({ err }, "Session purge failed")), 3600_000).unref();
 
 await app.listen({ port: config.port, host: config.host });

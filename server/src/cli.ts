@@ -6,6 +6,10 @@
  *   enable-local-login            Turn password sign-in back on (break-glass when Entra fails)
  *   reset-password <email>        Give a local account a new random password
  *   seed-demo [--allow-production] Add fictitious demo users (never real data)
+ *   ip-unblock <ip>               Remove the block of one IP (locked out by IP blocking)
+ *   ip-unblock-all                Remove every IP block; allowed IPs stay
+ *
+ * The running server picks up removed blocks within a minute.
  */
 import { eq, sql } from "drizzle-orm";
 import { hashPassword } from "./auth/password.js";
@@ -16,6 +20,7 @@ import { db, pool, runMigrations, schema } from "./db/index.js";
 import { audit } from "./lib/audit.js";
 import { randomToken } from "./lib/crypto.js";
 import { getSetting, setSetting } from "./lib/settings.js";
+import { normalizeIp } from "./security/ip.js";
 
 const [command, ...args] = process.argv.slice(2);
 
@@ -59,8 +64,29 @@ async function main(): Promise<void> {
       await seedDemo();
       break;
     }
+    case "ip-unblock": {
+      const ip = normalizeIp(args[0]);
+      if (!ip) throw new Error("Usage: ip-unblock <ip>");
+      const removed = await db
+        .delete(schema.securityIpRules)
+        .where(sql`${schema.securityIpRules.ip} = ${ip} AND ${schema.securityIpRules.kind} = 'block'`)
+        .returning();
+      if (!removed.length) {
+        console.log(`${ip} is not blocked.`);
+        break;
+      }
+      await audit(null, "security.rule_removed_by_cli", { type: "ip", id: ip });
+      console.log(`${ip} is no longer blocked. The server applies this within a minute.`);
+      break;
+    }
+    case "ip-unblock-all": {
+      const removed = await db.delete(schema.securityIpRules).where(eq(schema.securityIpRules.kind, "block")).returning();
+      await audit(null, "security.all_blocks_removed_by_cli", null, { count: removed.length });
+      console.log(`${removed.length} blocked IP address(es) removed. The server applies this within a minute.`);
+      break;
+    }
     default:
-      console.log("Commands: migrate | enable-local-login | reset-password <email> | seed-demo");
+      console.log("Commands: migrate | enable-local-login | reset-password <email> | seed-demo | ip-unblock <ip> | ip-unblock-all");
       process.exitCode = command ? 1 : 0;
   }
 }

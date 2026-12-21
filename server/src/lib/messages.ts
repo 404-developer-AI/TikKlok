@@ -6,6 +6,7 @@
  */
 import { DEFAULT_UI_LANGUAGE, defineMessages, interpolate, isUiLanguage, type UiLanguage } from "@tikklok/shared";
 import type { FastifyRequest } from "fastify";
+import { IP_BLOCKING_LIMITS as IPL } from "@tikklok/shared";
 
 export const serverMessages = defineMessages({
   en: {
@@ -87,6 +88,16 @@ export const serverMessages = defineMessages({
     typeOff: "This equipment type is turned off. Pick another type or turn it on again.",
     noFilesField: "This field does not take files.",
     fileNotFound: "File not found.",
+    // IP blocking
+    ipInvalid: "This is not a valid IPv4 or IPv6 address.",
+    ipProtected: "This address can never be blocked: it is the server itself or the reverse proxy. Blocking it would block everyone.",
+    ipOwn: "This is the address you are using now. Blocking it would lock you out. Do it from another network if you are sure.",
+    ipKnownLogins: "Someone has signed in successfully from this address before. It may be an office or a home connection. Confirm to block it anyway.",
+    proposalDecided: "Someone already decided on this proposal. Reload the page.",
+    thresholdRange: `Use a number from ${IPL.threshold.min} to ${IPL.threshold.max}.`,
+    windowRange: `Use a number of minutes from ${IPL.windowMinutes.min} to ${IPL.windowMinutes.max}.`,
+    autoBlockRange: `Use a number of hours from ${IPL.autoBlockHours.min} to ${IPL.autoBlockHours.max}.`,
+    scannerPathsTooLong: `The list of scanner paths is longer than ${IPL.scannerPathsLength} characters. Remove some entries.`,
   },
   nl: {
     csrf: "Er ontbreekt een header in de aanvraag. Laad de pagina opnieuw en probeer het nog eens.",
@@ -160,6 +171,16 @@ export const serverMessages = defineMessages({
     typeOff: "Dit materiaaltype staat uit. Kies een ander type of zet het weer aan.",
     noFilesField: "Dit veld neemt geen bestanden.",
     fileNotFound: "Bestand niet gevonden.",
+    // IP-blokkering
+    ipInvalid: "Dit is geen geldig IPv4- of IPv6-adres.",
+    ipProtected: "Dit adres kan nooit geblokkeerd worden: het is de server zelf of de reverse proxy. Blokkeren zou iedereen blokkeren.",
+    ipOwn: "Dit is het adres dat je nu gebruikt. Blokkeren zou jezelf buitensluiten. Doe het vanaf een ander netwerk als je zeker bent.",
+    ipKnownLogins: "Vanaf dit adres heeft al iemand succesvol aangemeld. Het kan een kantoor- of thuisverbinding zijn. Bevestig om het toch te blokkeren.",
+    proposalDecided: "Iemand heeft al over dit voorstel beslist. Laad de pagina opnieuw.",
+    thresholdRange: `Gebruik een getal van ${IPL.threshold.min} tot ${IPL.threshold.max}.`,
+    windowRange: `Gebruik een aantal minuten van ${IPL.windowMinutes.min} tot ${IPL.windowMinutes.max}.`,
+    autoBlockRange: `Gebruik een aantal uren van ${IPL.autoBlockHours.min} tot ${IPL.autoBlockHours.max}.`,
+    scannerPathsTooLong: `De lijst met scannerpaden is langer dan ${IPL.scannerPathsLength} tekens. Haal er enkele weg.`,
   },
 });
 

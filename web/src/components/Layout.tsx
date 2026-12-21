@@ -1,5 +1,5 @@
 import type { MeResponse } from "@tikklok/shared";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { api } from "../lib/api";
@@ -33,6 +33,7 @@ const ADMIN: NavItem[] = [
   { to: "/admin/roles", label: "roles", icon: "admin_panel_settings", permission: "roles.manage" },
   { to: "/admin/equipment-types", label: "equipmentTypes", icon: "devices", permission: "equipment.types" },
   { to: "/admin/audit", label: "audit", icon: "history", permission: "audit.view" },
+  { to: "/admin/security", label: "security", icon: "shield", permission: "security.view" },
   { to: "/admin/settings", label: "settings", icon: "settings", permission: "settings.manage" },
 ];
 
@@ -48,6 +49,13 @@ export function Layout({ me }: { me: MeResponse }) {
   const allowed = (i: NavItem) => !i.permission || can(me, i.permission);
   const main = MAIN.filter(allowed);
   const admin = ADMIN.filter(allowed);
+  // Open IP-blocking proposals, shown as a count next to the menu item.
+  const openCount = useQuery({
+    queryKey: ["security-open-count"],
+    queryFn: () => api.get<{ count: number }>("/api/security/open-count"),
+    enabled: can(me, "security.view"),
+    refetchInterval: 60_000,
+  }).data?.count ?? 0;
 
   async function signOut() {
     try {
@@ -83,6 +91,11 @@ export function Layout({ me }: { me: MeResponse }) {
                 <NavLink key={i.to} to={i.to}>
                   <Icon name={i.icon} />
                   {t(i.label)}
+                  {i.label === "security" && openCount > 0 && (
+                    <span className="nav-count" title={t("securityOpen", { n: openCount })} aria-label={t("securityOpen", { n: openCount })}>
+                      {openCount}
+                    </span>
+                  )}
                 </NavLink>
               ))}
             </>

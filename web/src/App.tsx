@@ -17,6 +17,7 @@ import { LoginPage } from "./pages/LoginPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { ProfilePage } from "./pages/ProfilePage";
 import { RolesPage } from "./pages/RolesPage";
+import { SecurityPage } from "./pages/SecurityPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { SetupPage } from "./pages/SetupPage";
 import { UsersPage } from "./pages/UsersPage";
@@ -74,6 +75,7 @@ function AppRoutes() {
           <Route path="admin/roles" element={guard("roles.manage", <RolesPage />)} />
           <Route path="admin/equipment-types" element={guard("equipment.types", <EquipmentTypesPage />)} />
           <Route path="admin/audit" element={guard("audit.view", <AuditPage />)} />
+          <Route path="admin/security" element={guard("security.view", <SecurityPage me={user} />)} />
           <Route path="admin/settings" element={guard("settings.manage", <SettingsPage />)} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>

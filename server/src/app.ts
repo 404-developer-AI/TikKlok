@@ -18,7 +18,9 @@ import { adminRoutes } from "./routes/admin.js";
 import { authRoutes } from "./routes/auth.js";
 import { employeeRoutes } from "./routes/employees.js";
 import { equipmentRoutes } from "./routes/equipment.js";
+import { securityRoutes } from "./routes/security.js";
 import { setupRoutes } from "./routes/setup.js";
+import { countHit, isBlocked, isScannerPath, recordSignal } from "./security/detector.js";
 
 export const VERSION: string = pkg.version;
 
@@ -30,6 +32,21 @@ export async function buildApp(): Promise<FastifyInstance> {
     // Only the Sophos XGS may set X-Forwarded-For / -Proto. See docs/DEPLOYMENT.md.
     trustProxy: config.trustProxy,
     bodyLimit: 1024 * 1024,
+    // A blocked IP is not logged per request (that would let it flood the log).
+    disableRequestLogging: (req) => isBlocked(req.ip),
+  });
+
+  // IP blocking: the first hook, before every plugin, static file, the web app
+  // and authentication. A blocked IP gets a bare 403. See security/.
+  app.addHook("onRequest", async (req, reply) => {
+    if (isBlocked(req.ip)) {
+      countHit(req.ip);
+      return reply.code(403).header("Cache-Control", "no-store").send();
+    }
+    if (isScannerPath(req.url)) recordSignal(req.ip, "scanner_path", req.url.split("?", 1)[0]);
+  });
+  app.addHook("onResponse", async (req, reply) => {
+    if (reply.statusCode === 429) recordSignal(req.ip, "rate_limited");
   });
 
   app.decorateRequest("user", null);
@@ -60,6 +77,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     // CSRF: state-changing API calls must carry a custom header, which a
     // cross-site form or link cannot send (no CORS is enabled).
     if (!SAFE_METHODS.has(req.method) && req.headers["x-requested-with"] !== "tikklok") {
+      recordSignal(req.ip, "csrf_rejected");
       throw new HttpError(403, "csrf", "csrf");
     }
     req.user = await loadSessionUser(req);
@@ -107,6 +125,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(adminRoutes);
   await app.register(employeeRoutes);
   await app.register(equipmentRoutes);
+  await app.register(securityRoutes);
 
   // The built web app (web/dist). Unknown non-API GET routes fall back to
   // index.html so the client-side router can handle them.

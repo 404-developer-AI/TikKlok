@@ -114,6 +114,7 @@ restore the backup it made if needed.
 | Restore | `sudo tikklok restore /var/backups/tikklok/<file>.dump --yes` |
 | Locked out of Entra | `sudo tikklok enable-local-login` |
 | Forgot the admin password | `sudo tikklok reset-password <email>` |
+| Locked out by IP blocking | `sudo tikklok ip-unblock <ip>` (or `ip-unblock-all`); applied within a minute |
 
 Copy `/var/backups/tikklok` and `/etc/tikklok/tikklok.env` off the server
 regularly (for example with your existing backup tool). Without

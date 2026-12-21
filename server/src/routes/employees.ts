@@ -192,6 +192,7 @@ function counterDtos(year: number, rows: (typeof schema.employeeCounters.$inferS
       type: t.key,
       label: t.label,
       payrollCode: t.payrollCode,
+      countsAsWork: t.countsAsWork,
       unit: t.unit,
       year,
       openingBalance,

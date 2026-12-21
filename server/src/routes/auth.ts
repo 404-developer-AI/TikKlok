@@ -60,7 +60,10 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
         await audit(req, "auth.login_failed", null, { email: body.email.toLowerCase(), method: "local" }, null);
         throw unauthorized("wrongCredentials");
       }
-      if (!user.isActive) throw new HttpError(403, "inactive", "accountOff");
+      if (!user.isActive) {
+        await audit(req, "auth.login_refused", { type: "user", id: user.id }, { method: "local", reason: "inactive" }, null);
+        throw new HttpError(403, "inactive", "accountOff");
+      }
       await createSession(req, reply, user.id, "local");
       await audit(req, "auth.login", { type: "user", id: user.id }, { method: "local" }, user.id);
       return { ok: true };
@@ -115,7 +118,10 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
     const raw = req.cookies[FLOW_COOKIE];
     reply.clearCookie(FLOW_COOKIE, { path: FLOW_PATH });
     const query = req.query as Record<string, string | undefined>;
-    if (query.error) return loginError(reply, "entra_denied");
+    if (query.error) {
+      await audit(req, "auth.login_refused", null, { method: "entra", reason: "denied" }, null);
+      return loginError(reply, "entra_denied");
+    }
     if (!raw) return loginError(reply, "entra_expired");
 
     const ctx = await loadEntra();
@@ -129,13 +135,18 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
       identity = await completeLogin(ctx, callbackUrl, flow);
     } catch (err) {
       req.log.warn({ err }, "Entra sign-in failed");
+      await audit(req, "auth.login_refused", null, { method: "entra", reason: "failed" }, null);
       return loginError(reply, "entra_failed");
     }
 
     const s = ctx.settings;
-    if (identity.tenantId.toLowerCase() !== s.tenantId.toLowerCase()) return loginError(reply, "wrong_tenant");
+    if (identity.tenantId.toLowerCase() !== s.tenantId.toLowerCase()) {
+      await audit(req, "auth.login_refused", null, { method: "entra", reason: "wrong_tenant" }, null);
+      return loginError(reply, "wrong_tenant");
+    }
     const domain = identity.email.split("@")[1] ?? "";
     if (s.allowedDomains.length && !s.allowedDomains.map((d) => d.toLowerCase()).includes(domain)) {
+      await audit(req, "auth.login_refused", null, { method: "entra", reason: "domain_not_allowed", email: identity.email }, null);
       return loginError(reply, "domain_not_allowed");
     }
 
@@ -162,10 +173,13 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
 
     // Only people imported from Entra ID (or the local admin with the same e-mail) get in.
     if (!user) {
-      await audit(req, "auth.login_refused", null, { email: identity.email, reason: "not_imported" }, null);
+      await audit(req, "auth.login_refused", null, { method: "entra", email: identity.email, reason: "not_imported" }, null);
       return loginError(reply, "not_registered");
     }
-    if (!user.isActive) return loginError(reply, "inactive");
+    if (!user.isActive) {
+      await audit(req, "auth.login_refused", { type: "user", id: user.id }, { method: "entra", reason: "inactive" }, null);
+      return loginError(reply, "inactive");
+    }
 
     if (identity.displayName && identity.displayName !== user.displayName) {
       await db

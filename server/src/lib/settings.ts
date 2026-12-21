@@ -1,3 +1,4 @@
+import { DEFAULT_IP_BLOCKING, type IpBlockingSettings } from "@tikklok/shared";
 import { eq } from "drizzle-orm";
 import { db, schema } from "../db/index.js";
 
@@ -35,9 +36,10 @@ export const DEFAULTS = {
       allowedDomains: [],
     },
   } satisfies AuthSettings,
+  ipBlocking: DEFAULT_IP_BLOCKING,
 };
 
-type SettingsMap = { general: GeneralSettings; auth: AuthSettings };
+type SettingsMap = { general: GeneralSettings; auth: AuthSettings; ipBlocking: IpBlockingSettings };
 type SettingKey = keyof SettingsMap;
 
 export async function getSetting<K extends SettingKey>(key: K): Promise<SettingsMap[K]> {

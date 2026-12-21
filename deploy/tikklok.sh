@@ -9,6 +9,8 @@
 #   sudo tikklok setup-token           Show the token for the first-run setup page
 #   sudo tikklok enable-local-login    Turn password sign-in back on (locked out of Entra ID)
 #   sudo tikklok reset-password <email> New random password for a local account
+#   sudo tikklok ip-unblock <ip>       Remove the block of one IP (locked out by IP blocking)
+#   sudo tikklok ip-unblock-all        Remove every IP block
 #   sudo tikklok version               Installed version
 #
 # Internal: `install` (first run, called by install.sh) and `apply` (build + restart,
@@ -289,8 +291,10 @@ case "${1:-}" in
   setup-token)        cmd_setup_token ;;
   enable-local-login) need_root "$1"; run_cli enable-local-login ;;
   reset-password)     need_root "$1"; shift; run_cli reset-password "$@" ;;
+  ip-unblock)         need_root "$1"; shift; run_cli ip-unblock "$@" ;;
+  ip-unblock-all)     need_root "$1"; run_cli ip-unblock-all ;;
   *)
-    sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'
     [[ -n "${1:-}" ]] && exit 1 || exit 0
     ;;
 esac

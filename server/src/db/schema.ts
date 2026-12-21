@@ -1,7 +1,9 @@
 import { sql } from "drizzle-orm";
 import {
+  bigint,
   bigserial,
   boolean,
+  check,
   customType,
   date,
   index,
@@ -146,7 +148,12 @@ export const auditLog = pgTable(
     details: jsonb("details"),
     ip: text("ip"),
   },
-  (t) => [index("audit_log_at_idx").on(t.at)],
+  (t) => [
+    index("audit_log_at_idx").on(t.at),
+    // "Has this IP ever signed in?" for IP blocking. Keep the list in step with
+    // LOGIN_SUCCESS_ACTIONS in security/ip-blocking.ts.
+    index("audit_log_login_ip_idx").on(t.ip).where(sql`${t.action} IN ('auth.login', 'setup.completed')`),
+  ],
 );
 
 // ---------------------------------------------------------------------------
@@ -296,4 +303,55 @@ export const employeeEquipmentFiles = pgTable(
     uploadedAt: timestamp("uploaded_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("employee_equipment_files_item_idx").on(t.itemId)],
+);
+
+// ---------------------------------------------------------------------------
+// IP blocking (see docs/ARCHITECTURE.md, "IP blocking")
+// ---------------------------------------------------------------------------
+
+/** Suspicious behaviour of one IP, for an admin to decide on. At most one open proposal per IP. */
+export const securityIpProposals = pgTable(
+  "security_ip_proposals",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    ip: text("ip").notNull(),
+    status: text("status").notNull().default("open"),
+    autoBlocked: boolean("auto_blocked").notNull().default(false),
+    reasons: text("reasons").array().notNull().default(sql`'{}'::text[]`),
+    /** Counts per signal and sample paths; never a typed user name or password. */
+    evidence: jsonb("evidence").notNull().default({}),
+    knownLogin: boolean("known_login").notNull().default(false),
+    firstSeenAt: timestamp("first_seen_at", { withTimezone: true }).notNull(),
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull(),
+    createdAt: createdAt(),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+    decidedBy: uuid("decided_by").references(() => users.id, { onDelete: "set null" }),
+  },
+  (t) => [
+    uniqueIndex("security_ip_proposals_open_ip").on(t.ip).where(sql`${t.status} = 'open'`),
+    check("security_ip_proposals_status", sql`${t.status} IN ('open', 'blocked', 'whitelisted', 'dismissed')`),
+  ],
+);
+
+/** Blocked and allowed IPs. Enforced from an in-memory copy, reloaded every minute. */
+export const securityIpRules = pgTable(
+  "security_ip_rules",
+  {
+    ip: text("ip").primaryKey(),
+    kind: text("kind").notNull(),
+    source: text("source").notNull(),
+    reason: text("reason"),
+    proposalId: bigint("proposal_id", { mode: "number" }).references(() => securityIpProposals.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    /** null for an automatic block. */
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    /** null = permanent. */
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+    hitCount: bigint("hit_count", { mode: "number" }).notNull().default(0),
+    lastHitAt: timestamp("last_hit_at", { withTimezone: true }),
+  },
+  (t) => [
+    check("security_ip_rules_kind", sql`${t.kind} IN ('block', 'whitelist')`),
+    check("security_ip_rules_source", sql`${t.source} IN ('auto', 'admin')`),
+  ],
 );

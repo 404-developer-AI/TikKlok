@@ -28,6 +28,7 @@ Status: ✅ done · 🔨 in progress · ⏳ planned · ❓ to decide
 - ✅ Employees: import from Entra ID (Microsoft Graph), personal and administrative data, encrypted sensitive fields, counters, documents
 - ✅ English and Dutch user interface, chosen per user on the profile page
 - ✅ Equipment per employee, with equipment types and fields defined by the organization
+- ✅ IP blocking: scanners are blocked automatically for a while, other abuse is proposed to an admin
 - ⏳ Employee self-service: an employee sees (and partly edits) their own data
 - ⏳ Organization settings: time zone (default Europe/Brussels), working week, public holidays
 - ⏳ Keep imported employees in sync with Entra ID (name, job title, disabled accounts); groups from Entra ID
@@ -56,7 +57,7 @@ Status: ✅ done · 🔨 in progress · ⏳ planned · ❓ to decide
 - ⏳ Monthly hours per employee
 - ⏳ Payroll export in the social secretariat's `RegisterTime` XML format (salary codes per day and contract; see ARCHITECTURE.md)
 - ⏳ Contract numbers for the payroll export in the employee's administrative data
-- ❓ Recuperation (overtime taken as time off): no payroll code yet; decide how it is exported
+- ⏳ Overtime adds to the recuperation counter (with the time clock)
 - ⏳ Leave balances and usage
 
 ## Later / to decide ❓

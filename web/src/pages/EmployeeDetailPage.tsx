@@ -1,4 +1,5 @@
 import {
+  PAYROLL_CODES_WORKED,
   defineMessages,
   formatNationalNumber,
   isValidIban,
@@ -97,6 +98,9 @@ const messages = defineMessages({
     counterDialogTitle: "{counter} {year}",
     startBalance: "Start balance ({unit})",
     startBalanceHint: "The balance on 1 January {year}. Payroll code {code}.",
+    startBalanceHintWork: "The balance on 1 January {year}. Time taken counts as hours worked (payroll code {code}).",
+    countsAsWork: "Counts as work",
+    countsAsWorkTitle: "No payroll code of its own: time taken is exported as hours worked ({code}).",
     // Documents
     uploadDocument: "Upload document",
     document: "Document",
@@ -186,6 +190,9 @@ const messages = defineMessages({
     counterDialogTitle: "{counter} {year}",
     startBalance: "Startsaldo ({unit})",
     startBalanceHint: "Het saldo op 1 januari {year}. Looncode {code}.",
+    startBalanceHintWork: "Het saldo op 1 januari {year}. Opgenomen uren tellen als gewerkte uren (looncode {code}).",
+    countsAsWork: "Telt als prestatie",
+    countsAsWorkTitle: "Geen eigen looncode: opgenomen uren gaan als gewerkte uren naar de loonexport ({code}).",
     uploadDocument: "Document uploaden",
     document: "Document",
     category: "Categorie",
@@ -640,7 +647,13 @@ function CountersSection({ employeeId, canManage }: { employeeId: string; canMan
                 <tr key={x.type} className={canManage ? "clickable" : undefined} onClick={() => canManage && setEditing(x)}>
                   <td>{cat.counter(x.type, x.label)}</td>
                   <td className="hide-mobile">
-                    <code>{x.payrollCode}</code>
+                    {x.payrollCode ? (
+                      <code>{x.payrollCode}</code>
+                    ) : (
+                      <span className="chip chip-muted" title={t("countsAsWorkTitle", { code: PAYROLL_CODES_WORKED.day })}>
+                        {t("countsAsWork")}
+                      </span>
+                    )}
                   </td>
                   <td className="num">{fmt(x.openingBalance)}</td>
                   <td className="num hide-mobile">{fmt(x.requested)}</td>
@@ -707,7 +720,11 @@ function StartBalanceDialog({ employeeId, counter, onClose }: { employeeId: stri
         label={t("startBalance", { unit })}
         value={value}
         onChange={setValue}
-        hint={t("startBalanceHint", { year: counter.year, code: counter.payrollCode })}
+        hint={
+          counter.payrollCode
+            ? t("startBalanceHint", { year: counter.year, code: counter.payrollCode })
+            : t("startBalanceHintWork", { year: counter.year, code: PAYROLL_CODES_WORKED.day })
+        }
       />
     </Dialog>
   );

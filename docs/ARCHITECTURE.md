@@ -62,8 +62,9 @@ origin, and one port to publish on the Sophos.
 │  │  ├─ config.ts            Bootstrap env (DB URL, encryption key, port)
 │  │  ├─ db/schema.ts         Database schema (Drizzle)
 │  │  ├─ auth/                Sessions, passwords, Entra ID, Graph, RBAC
-│  │  ├─ lib/                 Settings, audit, crypto, errors
-│  │  └─ routes/              setup, auth, admin, employees (one file per area)
+│  │  ├─ lib/                 Settings, audit, crypto, errors, messages
+│  │  ├─ security/            IP blocking: detector (memory), service (database), glob, IP helpers
+│  │  └─ routes/              setup, auth, admin, employees, equipment, security (one file per area)
 │  └─ drizzle/                Generated SQL migrations (committed)
 ├─ web/src/
 │  ├─ App.tsx                 Routes and guards
@@ -177,6 +178,10 @@ anyone has an account.
   that the social secretariat uses, because TikKlok will produce the monthly
   payroll export (roadmap 0.5) and the codes must match theirs exactly. Only
   add a counter once its code is confirmed.
+- A counter can instead *count as work* (`countsAsWork`), like recuperation:
+  it has no payroll code of its own, and time taken from it goes to the
+  export as hours worked (`0000`). This follows the social secretariat's
+  setup ("counts as performance").
 - Every employee has every counter for each calendar year. HR or an admin
   (`employees.counters`) only sets the **start balance** at the beginning of
   the year; requested, approved and remaining follow from leave requests.
@@ -256,11 +261,58 @@ or location). See the roadmap.
 | Headers | Helmet: strict CSP (`default-src 'self'`, no inline scripts, `frame-ancestors 'none'`), HSTS, no-sniff, referrer policy. |
 | Passwords | Argon2id (19 MiB, t=2), min. 12 characters, constant-time failure path. |
 | Brute force | 10 attempts per minute per IP on login and setup (plus the Sophos WAF). |
+| Scanners and abuse | IP blocking (below): scanner probes are blocked automatically for a while, other abuse becomes a proposal for an admin. |
 | Input | Zod validation on every body, query and parameter. |
 | Secrets | Encrypted at rest in the database; host secrets in a root-owned file; nothing in git. |
 | Audit | Sign-ins, failed sign-ins, user, role and settings changes (before/after, secrets redacted). |
 | Service | systemd hardening: own user, `ProtectSystem=strict`, no capabilities, private /tmp. |
 | Repository | `check-pii` and gitleaks in CI; demo data only on `example.test`. |
+
+### IP blocking
+
+Stops vulnerability scanners and abusive clients without locking out real
+users. Code in `server/src/security/`, screen *Administration → IP blocking*
+(`security.view`, `security.manage`).
+
+- **Detect in memory.** Per IP and per signal the server keeps timestamps
+  in a rolling window (default 10 minutes). Signals: a scanner path
+  (`/.env`, `*.php`, `/wp-*`, ... an admin-editable glob list), a 429 from the
+  rate limit, a CSRF rejection, and a failed sign-in. Failed sign-ins come from
+  one place: `lib/audit.ts` counts every `auth.login_failed` and
+  `auth.login_refused`, so each sign-in flow (password, Entra ID) is covered by
+  auditing its failures. At most 20 000 IPs are tracked. No database write per
+  request.
+- **Decide on a worker.** A crossed limit goes onto a bounded queue; one
+  worker turns it into the open proposal of that IP (one per IP: a partial
+  unique index), merging reasons and evidence (counts and up to 10 sample
+  paths; never a typed user name).
+- **Block on its own only in one case:** scanner paths from an IP that never
+  signed in (`auth.login` or `setup.completed` in the audit log, a partial
+  index). That block is temporary (default 24 hours); an admin confirms it or
+  it lapses. Everything else is a proposal only: an office behind one NAT
+  address can trip the other limits.
+- **Enforce first.** The first `onRequest` hook, before every plugin, static
+  file and authentication, answers a blocked IP with an empty `403`. Not
+  logged and not audited per request; hits are counted in memory and written
+  once a minute. Rules are an immutable map in memory, replaced at once on
+  every change and reloaded every minute (which also drops expired
+  auto-blocks). A failed reload keeps the rules in memory.
+- **Never blockable**, also when a row is in the database: loopback, the
+  unspecified address and the reverse proxy (`TRUST_PROXY`). An admin cannot
+  block their own current IP (409 `own_ip`), and an IP from which someone
+  signed in needs an extra confirmation (409 `known_logins`). In production
+  without `TRUST_PROXY` the server cannot see the real client, so it never
+  blocks on its own and the screen says so.
+- **Admin decisions:** *Block* (permanent), *Allow* (no more proposals),
+  *Dismiss* (closes the proposal and lifts a pending auto-block only), and
+  adding or removing a rule by hand. Every decision, every auto-block and every
+  settings change is audited (`security.*`) with the IP as target.
+- **Settings** (`settings` key `ipBlocking`): on/off (off keeps existing
+  blocks), window, the scanner path list, and the limits: 2 scanner requests,
+  24 hours auto-block, 100 rejections for too many requests, 10 CSRF
+  rejections, 10 failed sign-ins.
+- **Locked out:** `sudo tikklok ip-unblock <ip>` or `sudo tikklok ip-unblock-all`
+  on the server; the running app applies it within a minute.
 
 ## Data and time
 

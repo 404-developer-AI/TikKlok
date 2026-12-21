@@ -115,6 +115,20 @@ export const PERMISSIONS = [
     requires: [],
   },
   {
+    key: "security.view",
+    group: "Administration",
+    label: "View IP blocking",
+    description: "Suspicious IP addresses the server noticed, and the list of blocked and allowed addresses.",
+    requires: [],
+  },
+  {
+    key: "security.manage",
+    group: "Administration",
+    label: "Manage IP blocking",
+    description: "Block, allow or dismiss suspicious IP addresses, add and remove rules, and change the detection settings.",
+    requires: ["security.view"],
+  },
+  {
     key: "settings.manage",
     group: "Administration",
     label: "Manage settings",

@@ -59,6 +59,14 @@ const PERMISSIONS_NL: Record<PermissionKey, { label: string; description: string
   "users.manage": { label: "Gebruikers beheren", description: "Gebruikers rollen geven en hun toegang aan- of uitzetten." },
   "roles.manage": { label: "Rollen beheren", description: "Eigen rollen aanmaken, wijzigen en verwijderen." },
   "audit.view": { label: "Auditlog bekijken", description: "Wie wat deed en wanneer." },
+  "security.view": {
+    label: "IP-blokkering bekijken",
+    description: "Verdachte IP-adressen die de server opmerkte, en de lijst met geblokkeerde en toegelaten adressen.",
+  },
+  "security.manage": {
+    label: "IP-blokkering beheren",
+    description: "Verdachte IP-adressen blokkeren, toelaten of negeren, regels toevoegen en verwijderen, en de detectie-instellingen wijzigen.",
+  },
   "settings.manage": { label: "Instellingen beheren", description: "Organisatiegegevens en aanmelden met Microsoft Entra ID." },
 };
 
@@ -135,6 +143,7 @@ const COUNTERS_NL: Record<CounterTypeKey, string> = {
   carried_holiday_y2: "Overgedragen wettelijke vakantie na schorsing (jaar −2)",
   paid_public_holiday: "Betaalde feestdag",
   paid_compensatory_rest: "Betaalde inhaalrust",
+  recuperation: "Recuperatie",
   short_leave: "Klein verlet",
   family_leave: "Familiaal verlof",
   paternity_leave: "Vaderschapsverlof (RIZIV)",
