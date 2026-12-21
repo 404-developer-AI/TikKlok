@@ -11,6 +11,8 @@ export class HttpError extends Error {
     public readonly code: string,
     public readonly key: MessageKey,
     public readonly vars?: MessageVars,
+    /** Extra fields for the client, sent next to `error` and `message`. */
+    public readonly extra?: Record<string, unknown>,
   ) {
     super(translate("en", key, vars));
   }

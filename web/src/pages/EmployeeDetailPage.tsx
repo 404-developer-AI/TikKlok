@@ -92,6 +92,8 @@ const messages = defineMessages({
     payrollCode: "Payroll code",
     start: "Start",
     requested: "Requested",
+    earned: "Added",
+    earnedTitle: "Public holidays on a day off (weekend or no planning), from the linked holiday template.",
     approved: "Approved",
     remaining: "Remaining",
     unit: "Unit",
@@ -184,6 +186,8 @@ const messages = defineMessages({
     payrollCode: "Looncode",
     start: "Start",
     requested: "Aangevraagd",
+    earned: "Bijgekomen",
+    earnedTitle: "Feestdagen op een vrije dag (weekend of niet gepland), uit de gekoppelde feestdagentemplate.",
     approved: "Goedgekeurd",
     remaining: "Resterend",
     unit: "Eenheid",
@@ -636,6 +640,7 @@ function CountersSection({ employeeId, canManage }: { employeeId: string; canMan
                 <th>{t("counter")}</th>
                 <th className="hide-mobile">{t("payrollCode")}</th>
                 <th className="num">{t("start")}</th>
+                <th className="num hide-mobile" title={t("earnedTitle")}>{t("earned")}</th>
                 <th className="num hide-mobile">{t("requested")}</th>
                 <th className="num hide-mobile">{t("approved")}</th>
                 <th className="num">{t("remaining")}</th>
@@ -656,6 +661,7 @@ function CountersSection({ employeeId, canManage }: { employeeId: string; canMan
                     )}
                   </td>
                   <td className="num">{fmt(x.openingBalance)}</td>
+                  <td className="num hide-mobile">{x.earned ? `+${fmt(x.earned)}` : fmt(0)}</td>
                   <td className="num hide-mobile">{fmt(x.requested)}</td>
                   <td className="num hide-mobile">{fmt(x.approved)}</td>
                   <td className="num">

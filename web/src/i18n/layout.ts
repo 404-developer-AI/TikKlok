@@ -4,6 +4,8 @@ export const layoutMessages = defineMessages({
   en: {
     home: "Home",
     employees: "Employees",
+    time: "Hours",
+    planning: "Planning",
     administration: "Administration",
     users: "Users",
     roles: "Roles",
@@ -21,6 +23,8 @@ export const layoutMessages = defineMessages({
   nl: {
     home: "Start",
     employees: "Werknemers",
+    time: "Prestaties",
+    planning: "Planning",
     administration: "Beheer",
     users: "Gebruikers",
     roles: "Rollen",

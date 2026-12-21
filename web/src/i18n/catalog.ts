@@ -55,6 +55,21 @@ const PERMISSIONS_NL: Record<PermissionKey, { label: string; description: string
     label: "Materiaaltypes beheren",
     description: "Materiaaltypes (auto, gsm, ...) aanmaken en hun velden kiezen.",
   },
+  "planning.view": {
+    label: "Planning bekijken",
+    description: "Werkroostertemplates, feestdagentemplates en welke werknemers ze volgen.",
+  },
+  "planning.manage": {
+    label: "Planning beheren",
+    description: "Rooster- en feestdagentemplates maken en wijzigen, feestdagen ophalen en templates aan werknemers koppelen.",
+  },
+  "time.clock": {
+    label: "De tikklok gebruiken",
+    description: "In- en uittikken, je eigen uren zien en je eigen berekende start- en eindtijd corrigeren.",
+  },
+  "time.view": { label: "Uren bekijken", description: "De maanduren van elke werknemer: planning, kloktijden en berekende tijden." },
+  "time.edit": { label: "Uren corrigeren", description: "De berekende start, het einde en de pauze van elke werknemer corrigeren voor goedkeuring." },
+  "time.approve": { label: "Uren goedkeuren", description: "Dagen of een hele maand van een werknemer goedkeuren, en goedgekeurde dagen heropenen." },
   "users.view": { label: "Gebruikers bekijken", description: "De gebruikerslijst en de rollen van elke gebruiker." },
   "users.manage": { label: "Gebruikers beheren", description: "Gebruikers rollen geven en hun toegang aan- of uitzetten." },
   "roles.manage": { label: "Rollen beheren", description: "Eigen rollen aanmaken, wijzigen en verwijderen." },
@@ -73,6 +88,8 @@ const PERMISSIONS_NL: Record<PermissionKey, { label: string; description: string
 type PermissionGroup = (typeof PERMISSIONS)[number]["group"];
 const GROUPS_NL: Record<PermissionGroup, string> = {
   Employees: "Werknemers",
+  Planning: "Planning",
+  Time: "Prestaties",
   Administration: "Beheer",
 };
 

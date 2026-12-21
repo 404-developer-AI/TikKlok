@@ -6,6 +6,7 @@ import { api } from "../lib/api";
 import { can } from "../lib/auth";
 import { useT } from "../i18n";
 import { layoutMessages } from "../i18n/layout";
+import { TimeClock } from "./TimeClock";
 import { BrandMark, Icon, initials } from "./ui";
 
 type NavLabel = keyof (typeof layoutMessages)["en"];
@@ -14,7 +15,8 @@ interface NavItem {
   to: string;
   label: NavLabel;
   icon: string;
-  permission?: string;
+  /** Shown when the user has any of these permissions. */
+  permission?: string | string[];
   /** Shown in the phone's bottom bar. */
   bottom?: boolean;
 }
@@ -25,7 +27,9 @@ interface NavItem {
  */
 const MAIN: NavItem[] = [
   { to: "/", label: "home", icon: "home", bottom: true },
+  { to: "/time", label: "time", icon: "schedule", permission: ["time.clock", "time.view"], bottom: true },
   { to: "/employees", label: "employees", icon: "badge", permission: "employees.view" },
+  { to: "/planning", label: "planning", icon: "calendar_month", permission: "planning.view" },
 ];
 
 const ADMIN: NavItem[] = [
@@ -46,7 +50,7 @@ export function Layout({ me }: { me: MeResponse }) {
 
   useEffect(() => setDrawerOpen(false), [location.pathname]);
 
-  const allowed = (i: NavItem) => !i.permission || can(me, i.permission);
+  const allowed = (i: NavItem) => !i.permission || [i.permission].flat().some((p) => can(me, p));
   const main = MAIN.filter(allowed);
   const admin = ADMIN.filter(allowed);
   // Open IP-blocking proposals, shown as a count next to the menu item.
@@ -76,6 +80,9 @@ export function Layout({ me }: { me: MeResponse }) {
         <div className="brand">
           <BrandMark />
           <span className="brand-name">{me.organizationName || "TikKlok"}</span>
+        </div>
+        <div className="sidebar-clock">
+          <TimeClock />
         </div>
         <nav className="nav" aria-label={t("navMain")}>
           {main.map((i) => (
@@ -124,11 +131,12 @@ export function Layout({ me }: { me: MeResponse }) {
 
       <nav className="bottom-nav" aria-label={t("navQuick")}>
         {main.filter((i) => i.bottom).map((i) => (
-          <NavLink key={i.to} to={i.to} end>
+          <NavLink key={i.to} to={i.to} end={i.to === "/"}>
             <Icon name={i.icon} />
             {t(i.label)}
           </NavLink>
         ))}
+        <TimeClock compact />
         <button onClick={() => setDrawerOpen(true)}>
           <Icon name="menu" />
           {t("menu")}

@@ -355,3 +355,104 @@ export const securityIpRules = pgTable(
     check("security_ip_rules_source", sql`${t.source} IN ('auto', 'admin')`),
   ],
 );
+
+// ---------------------------------------------------------------------------
+// Planning and time clock (see docs/ARCHITECTURE.md, "Planning and time clock")
+// ---------------------------------------------------------------------------
+
+/** A work week: weekday (1-7) -> time blocks ("HH:MM"); gaps between blocks are breaks. */
+export const scheduleTemplates = pgTable("schedule_templates", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  week: jsonb("week").notNull(),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+/** Public holidays of one year: [{ date: "YYYY-MM-DD", name }]. */
+export const holidayTemplates = pgTable("holiday_templates", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  year: integer("year").notNull(),
+  holidays: jsonb("holidays").notNull().default([]),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+/** Which schedule template an employee follows, from a date (periods do not overlap). */
+export const employeeSchedules = pgTable(
+  "employee_schedules",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    employeeId: uuid("employee_id")
+      .notNull()
+      .references(() => employees.id, { onDelete: "cascade" }),
+    templateId: uuid("template_id")
+      .notNull()
+      .references(() => scheduleTemplates.id, { onDelete: "restrict" }),
+    validFrom: date("valid_from").notNull(),
+    /** Inclusive; null = open-ended. */
+    validTo: date("valid_to"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("employee_schedules_employee_idx").on(t.employeeId, t.validFrom)],
+);
+
+/** Holiday templates that apply to an employee (one per year). */
+export const employeeHolidayTemplates = pgTable(
+  "employee_holiday_templates",
+  {
+    employeeId: uuid("employee_id")
+      .notNull()
+      .references(() => employees.id, { onDelete: "cascade" }),
+    templateId: uuid("template_id")
+      .notNull()
+      .references(() => holidayTemplates.id, { onDelete: "restrict" }),
+    year: integer("year").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.employeeId, t.year] }), index("employee_holiday_templates_template_idx").on(t.templateId)],
+);
+
+/** Clock-ins and clock-outs, as they happened. Never changed; corrections go in `time_days`. */
+export const timePunches = pgTable(
+  "time_punches",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    employeeId: uuid("employee_id")
+      .notNull()
+      .references(() => employees.id, { onDelete: "restrict" }),
+    at: timestamp("at", { withTimezone: true }).notNull(),
+    kind: text("kind").notNull(),
+    ip: text("ip"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("time_punches_employee_at_idx").on(t.employeeId, t.at),
+    check("time_punches_kind", sql`${t.kind} IN ('in', 'out')`),
+  ],
+);
+
+/** Per employee and day: the corrected calculation times, the break and the approval. */
+export const timeDays = pgTable(
+  "time_days",
+  {
+    employeeId: uuid("employee_id")
+      .notNull()
+      .references(() => employees.id, { onDelete: "restrict" }),
+    date: date("date").notNull(),
+    /** "HH:MM"; null = use the clock. */
+    calcStart: text("calc_start"),
+    calcEnd: text("calc_end"),
+    /** null = the rule (planned break on a full day, otherwise none). */
+    breakMinutes: integer("break_minutes"),
+    breakSource: text("break_source"),
+    note: text("note").notNull().default(""),
+    approvedAt: timestamp("approved_at", { withTimezone: true }),
+    approvedBy: uuid("approved_by").references(() => users.id, { onDelete: "set null" }),
+    updatedAt: updatedAt(),
+    updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  },
+  (t) => [primaryKey({ columns: [t.employeeId, t.date] })],
+);

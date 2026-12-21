@@ -9,6 +9,8 @@ export class ApiError extends Error {
     public readonly status: number,
     public readonly code: string,
     message: string,
+    /** The whole error body, for errors that carry extra fields. */
+    public readonly data?: Record<string, unknown>,
   ) {
     super(message);
   }
@@ -29,7 +31,12 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
   const data = text ? (JSON.parse(text) as unknown) : null;
   if (!res.ok) {
     const err = (data ?? {}) as { error?: string; message?: string };
-    throw new ApiError(res.status, err.error ?? "error", err.message ?? `${currentLanguage() === "nl" ? "Aanvraag mislukt" : "Request failed"} (${res.status}).`);
+    throw new ApiError(
+      res.status,
+      err.error ?? "error",
+      err.message ?? `${currentLanguage() === "nl" ? "Aanvraag mislukt" : "Request failed"} (${res.status}).`,
+      err as Record<string, unknown>,
+    );
   }
   return data as T;
 }

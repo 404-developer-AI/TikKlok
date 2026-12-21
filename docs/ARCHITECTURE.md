@@ -64,7 +64,8 @@ origin, and one port to publish on the Sophos.
 │  │  ├─ auth/                Sessions, passwords, Entra ID, Graph, RBAC
 │  │  ├─ lib/                 Settings, audit, crypto, errors, messages
 │  │  ├─ security/            IP blocking: detector (memory), service (database), glob, IP helpers
-│  │  └─ routes/              setup, auth, admin, employees, equipment, security (one file per area)
+│  │  ├─ time/                planning and time clock calculations (model.ts)
+│  │  └─ routes/              setup, auth, admin, employees, equipment, security, planning, time (one file per area)
 │  └─ drizzle/                Generated SQL migrations (committed)
 ├─ web/src/
 │  ├─ App.tsx                 Routes and guards
@@ -314,11 +315,52 @@ users. Code in `server/src/security/`, screen *Administration → IP blocking*
 - **Locked out:** `sudo tikklok ip-unblock <ip>` or `sudo tikklok ip-unblock-all`
   on the server; the running app applies it within a minute.
 
+### Planning and time clock
+
+**Planning** (`planning.view`, `planning.manage`) holds two kinds of templates:
+
+- *Work schedules*: per weekday up to four time blocks (`HH:MM`, Europe/Brussels).
+  The gaps between blocks are the planned break. An employee is linked from a
+  date (`employee_schedules`); linking a new schedule ends the current one the
+  day before and replaces later ones.
+- *Public holidays*: one template per year (`holiday_templates`), linked per
+  employee and year. *Fetch Belgian public holidays* asks the public holiday
+  service `date.nager.at` for the year; only the year and `BE` are sent. Bank
+  holidays and the Sundays of Easter and Pentecost are left out; names are
+  Dutch when the user's language is Dutch. HR checks the list and saves it.
+  A public holiday on a day the employee does not work (weekend, or no planned
+  blocks) adds one day to the *Paid public holiday* counter (`earned`).
+
+**Time clock** (`time.clock`): the button is always visible for a user who is
+an employee, in the sidebar on a PC and in the bottom bar on a phone. Punches
+(`time_punches`) are raw and never change. Everything derived lives in
+`time_days` per employee and date: corrected calculation start/end, a break,
+a note and the approval. `server/src/time/model.ts` computes a day:
+
+- Calculation start/end default to the first clock-in and the last clock-out.
+- Break: a stored value (employee or HR), else the time between a clock-out
+  and the next clock-in, else on a full day (two or more blocks) the planned
+  break that the worked span covers. A half day gets no break deducted; when
+  the employee clocks out more than 15 minutes after the planned length, the
+  clock asks whether there was a break (`break_question`). The rest is overtime.
+- Difference = worked − planned; future days and today until clock-out count 0.
+- Points to check: clock-in or clock-out missing, no clock times on a planned
+  day, worked on a day without planning.
+
+The servicedesk columns (login time, time registration start/end) are empty
+placeholders until the servicedesk link exists.
+
+**Hours** (`time.view`, `time.edit`, `time.approve`): an employee sees their own
+month and may correct open days; HR edits anyone's. Approving is for HR and the
+employer only and never for your own hours. *Approve month* approves every past
+day without a point to check. An approved day is locked until it is reopened.
+Every change, approval and reopen is audited with before → after.
+
 ## Data and time
 
 - All timestamps are `timestamptz` in UTC; the browser shows local time.
-  Time-clock rules (days, overtime, leave balances) will use the organization's
-  time zone (Europe/Brussels by default), stored in settings.
+  Planning and time clock days use the organization's time zone
+  (`ORG_TIME_ZONE`, Europe/Brussels).
 - Migrations are forward-only and run on every start; `tikklok update` takes a
   database backup first.
 

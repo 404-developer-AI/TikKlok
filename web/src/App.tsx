@@ -15,11 +15,13 @@ import { EquipmentTypesPage } from "./pages/EquipmentTypesPage";
 import { HomePage } from "./pages/HomePage";
 import { LoginPage } from "./pages/LoginPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
+import { PlanningPage } from "./pages/PlanningPage";
 import { ProfilePage } from "./pages/ProfilePage";
 import { RolesPage } from "./pages/RolesPage";
 import { SecurityPage } from "./pages/SecurityPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { SetupPage } from "./pages/SetupPage";
+import { TimePage, TimesheetPage } from "./pages/TimePage";
 import { UsersPage } from "./pages/UsersPage";
 
 export function App() {
@@ -71,6 +73,9 @@ function AppRoutes() {
           <Route path="profile" element={<ProfilePage me={user} />} />
           <Route path="employees" element={guard("employees.view", <EmployeesPage me={user} />)} />
           <Route path="employees/:id/*" element={guard("employees.view", <EmployeeDetailPage me={user} />)} />
+          <Route path="time" element={can(user, "time.view") || can(user, "time.clock") ? <TimePage me={user} /> : <NotFoundPage />} />
+          <Route path="time/:employeeId" element={<TimesheetPage me={user} />} />
+          <Route path="planning" element={guard("planning.view", <PlanningPage me={user} />)} />
           <Route path="admin/users" element={guard("users.view", <UsersPage me={user} />)} />
           <Route path="admin/roles" element={guard("roles.manage", <RolesPage />)} />
           <Route path="admin/equipment-types" element={guard("equipment.types", <EquipmentTypesPage />)} />

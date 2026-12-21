@@ -3,6 +3,27 @@
 Versions older than the three most recent ones, moved here from
 [CHANGELOG.md](../CHANGELOG.md). Newest first, same format.
 
+## [0.2.2] - 2026-12-21
+
+### Added
+
+- **Equipment** on the employee page: the car, phone, laptop, work clothing or anything else an employee has in use, with a hand-out and return date, notes and files such as invoices. Returned items stay visible under *Returned*.
+- **Equipment types** under Administration: create your own types and choose their fields (text, long text, number, date or files), mark fields as required and set their order. Car, Phone, Laptop and Work equipment and clothing are there to start with.
+- New permissions: `equipment.view`, `equipment.manage` and `equipment.types`. HR gets all three; Employer can view equipment.
+
+### Changed
+
+- Counters are now a fixed list, each with the payroll code the social secretariat uses: statutory holiday (0409), carried-over statutory holiday after suspension (0498, 0497), paid public holiday (0450, in days), paid compensatory rest (0430), short leave (0440), family leave (0706), paternity leave (0708), authorized absence (0640), unauthorized absence (0641), sickness (99zz) and work accident (99ao). Every employee has them for every year; pick the year on the *Counters* page.
+- HR and admins only set the start balance of a counter at the beginning of the year. Adding, renaming and deleting counters is no longer possible.
+
+### Removed
+
+- Counters that were added by hand. They had no payroll code and are deleted by the update.
+
+### Fixed
+
+- Sign out did nothing until the page was reloaded. It now goes straight to the sign-in page.
+
 ## [0.2.1] - 2026-12-21
 
 ### Fixed
@@ -48,6 +69,7 @@ Do not install this version; use 0.2.1.
 - CI: typecheck, build, check that migrations match the schema, check for real e-mail addresses and secrets, gitleaks.
 - Documentation: architecture, deployment, roadmap, changelog, CLAUDE.md.
 
+[0.2.2]: https://github.com/404-developer-AI/TikKlok/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/404-developer-AI/TikKlok/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/404-developer-AI/TikKlok/releases/tag/v0.2.0
 [0.1.0]: https://github.com/404-developer-AI/TikKlok/releases/tag/v0.1.0

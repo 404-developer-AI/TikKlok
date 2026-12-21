@@ -33,11 +33,14 @@ Status: ✅ done · 🔨 in progress · ⏳ planned · ❓ to decide
 - ⏳ Organization settings: time zone (default Europe/Brussels), working week, public holidays
 - ⏳ Keep imported employees in sync with Entra ID (name, job title, disabled accounts); groups from Entra ID
 
-## 0.3 — Time clock ⏳ (scope to discuss)
+## 0.3 — Time clock ⏳
 
-- ⏳ Clock in / clock out from phone or PC, with breaks
-- ⏳ Today's status and history for the employee
-- ⏳ Corrections requested by the employee, approved by employer or HR
+- ✅ Planning: work schedule and public holiday templates, linked to several employees at once
+- ✅ Belgian public holidays fetched per year; a holiday on a day off adds a day to the paid public holiday counter
+- ✅ Clock in / clock out from phone or PC, always visible; break question on a long half day
+- ✅ Hours per employee per month: time clock, calculation, break, difference and points to check
+- ✅ Corrections by the employee, approval by employer or HR (per day or per month)
+- ⏳ Servicedesk login and time registration columns (servicedesk link)
 - ⏳ Team overview for employers: who is in, who is out
 - ❓ Location check (GPS, IP range, or none)
 - ❓ Rounding and overtime rules

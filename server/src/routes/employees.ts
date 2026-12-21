@@ -25,6 +25,7 @@ import { emailOf, getUser, listUsers, tenantId } from "../auth/graph.js";
 import { assertPermission, clearAccessCache, getAccess, requirePermission } from "../auth/rbac.js";
 import { db, schema } from "../db/index.js";
 import { audit } from "../lib/audit.js";
+import { holidayReplacementDays } from "../time/model.js";
 import { decrypt, encrypt } from "../lib/crypto.js";
 import { HttpError, badRequest, notFound } from "../lib/errors.js";
 import { tr } from "../lib/messages.js";
@@ -182,9 +183,12 @@ function diff(before: Record<string, unknown>, after: Record<string, unknown>) {
   };
 }
 
-function counterDtos(year: number, rows: (typeof schema.employeeCounters.$inferSelect)[]): CounterDto[] {
+async function counterDtos(employeeId: string, year: number, rows: (typeof schema.employeeCounters.$inferSelect)[]): Promise<CounterDto[]> {
+  // A public holiday on a day off (weekend or no planning) becomes a replacement day.
+  const replacementDays = await holidayReplacementDays(employeeId, year);
   return COUNTER_TYPES.map((t) => {
     const openingBalance = rows.find((r) => r.counterType === t.key)?.openingBalance ?? 0;
+    const earned = t.key === "paid_public_holiday" ? replacementDays : 0;
     // `requested` and `approved` come from leave requests (planned, roadmap 0.4).
     const requested = 0;
     const approved = 0;
@@ -196,9 +200,10 @@ function counterDtos(year: number, rows: (typeof schema.employeeCounters.$inferS
       unit: t.unit,
       year,
       openingBalance,
+      earned,
       requested,
       approved,
-      remaining: Math.round((openingBalance - approved) * 100) / 100,
+      remaining: Math.round((openingBalance + earned - approved) * 100) / 100,
     };
   });
 }
@@ -427,7 +432,7 @@ export const employeeRoutes: FastifyPluginAsync = async (app) => {
       .select()
       .from(schema.employeeCounters)
       .where(and(eq(schema.employeeCounters.employeeId, id), eq(schema.employeeCounters.year, year)));
-    return counterDtos(year, rows);
+    return counterDtos(id, year, rows);
   });
 
   // Only the start balance of a counter can be changed; the counters themselves are fixed.
@@ -460,7 +465,7 @@ export const employeeRoutes: FastifyPluginAsync = async (app) => {
       .select()
       .from(schema.employeeCounters)
       .where(and(eq(schema.employeeCounters.employeeId, id), eq(schema.employeeCounters.year, year)));
-    return counterDtos(year, rows).find((c) => c.type === type)!;
+    return (await counterDtos(id, year, rows)).find((c) => c.type === type)!;
   });
 
   // --- Documents ----------------------------------------------------------

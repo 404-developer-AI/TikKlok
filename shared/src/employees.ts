@@ -158,6 +158,11 @@ export interface CounterDto {
   year: number;
   /** Set by HR or an admin at the start of the year; 0 until then. */
   openingBalance: number;
+  /**
+   * Added automatically during the year: for the paid public holiday counter,
+   * one day per public holiday on a day the employee does not work.
+   */
+  earned: number;
   /** Filled by the leave module (planned); 0 until then. */
   requested: number;
   approved: number;

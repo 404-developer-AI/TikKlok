@@ -396,3 +396,81 @@ pre.code { background: #1c1917; color: #f5f5f4; border-radius: var(--radius); fo
   .ip-add { grid-template-columns: 1fr; }
   .ip-add-button { padding-top: 0; }
 }
+
+/* --- Time clock ------------------------------------------------------------ */
+.sidebar-clock { padding: 0 12px 12px; }
+.clock-card { border: 1px solid var(--color-border); border-radius: var(--radius); padding: 10px; display: flex; flex-direction: column; gap: 8px; background: var(--color-surface); }
+.clock-card.is-in { border-color: var(--color-primary-tint-strong); background: var(--color-primary-tint); }
+.clock-status { display: flex; align-items: center; gap: 8px; font-size: 0.8125rem; color: var(--color-text-secondary); }
+.clock-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--color-text-muted); flex: none; }
+.is-in .clock-dot { background: var(--color-primary); }
+.clock-error { position: fixed; left: 16px; right: 16px; bottom: calc(var(--bottom-nav-height) + 12px + env(safe-area-inset-bottom)); z-index: 40; max-width: 480px; margin: 0 auto; box-shadow: var(--shadow-lg); }
+.bottom-nav .clock-compact { color: var(--color-primary); }
+.bottom-nav .clock-compact.is-in { color: var(--color-warning); }
+.choice-row { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; }
+.choice { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--color-border); border-radius: var(--radius); cursor: pointer; font-weight: 500; }
+.choice.selected { border-color: var(--color-primary); background: var(--color-primary-tint); color: var(--color-primary); }
+.choice input { accent-color: var(--color-primary); }
+
+/* --- Tabs, month picker, stat tiles --------------------------------------- */
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--color-border); margin-bottom: 16px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.tabs button { border: 0; background: none; font: inherit; font-weight: 500; color: var(--color-text-secondary); padding: 10px 14px; border-bottom: 2px solid transparent; margin-bottom: -1px; cursor: pointer; white-space: nowrap; }
+.tabs button:hover { color: var(--color-text); }
+.tabs button.active { color: var(--color-primary); border-bottom-color: var(--color-primary); }
+.month-picker { display: flex; align-items: center; gap: 4px; margin-bottom: 16px; }
+.month-label { min-width: 150px; text-align: center; font-weight: 600; text-transform: capitalize; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.stat { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: 12px 16px; }
+.stat-label { font-size: 0.75rem; color: var(--color-text-secondary); font-weight: 500; }
+.stat-value { font-size: 1.375rem; font-weight: 600; font-variant-numeric: tabular-nums; margin-top: 2px; }
+.stat-warning { border-color: var(--color-warning-bg); background: var(--color-warning-bg); }
+.diff-plus { color: var(--color-primary); font-weight: 600; }
+.diff-minus { color: var(--color-error); font-weight: 600; }
+
+/* --- Timesheet -------------------------------------------------------------- */
+.ts-table th, .ts-table td { padding: 8px 8px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ts-table .ts-sub th { white-space: normal; line-height: 1.25; vertical-align: bottom; min-width: 56px; max-width: 96px; }
+.ts-table .ts-group th { text-align: center; border-bottom: 1px solid var(--color-border); color: var(--color-text); }
+.ts-table .ts-group th[rowspan] { text-align: left; vertical-align: bottom; color: var(--color-text-secondary); }
+.ts-table .ts-group th.num[rowspan] { text-align: right; }
+.ts-table .ts-start, .ts-table .ts-end { border-left: 1px solid var(--color-border); }
+.ts-table td.ts-calc { font-weight: 600; background: var(--color-primary-tint); }
+.ts-table th.ts-calc { color: var(--color-primary); background: var(--color-primary-tint); }
+.ts-table td.ts-calc.is-edited { color: var(--color-warning); }
+.ts-table tr.ts-off td { background: var(--color-surface-subtle); color: var(--color-text-secondary); }
+.ts-table tr.ts-off td.ts-calc { background: var(--color-surface-subtle); }
+.ts-table tr.ts-today td.ts-day { box-shadow: inset 3px 0 0 var(--color-primary); font-weight: 600; }
+.ts-day { text-transform: capitalize; }
+.ts-plan { color: var(--color-text-secondary); font-size: 0.8125rem; }
+
+/* --- Planning --------------------------------------------------------------- */
+.plan-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+.plan-card .card-header { margin-bottom: 8px; align-items: flex-start; }
+.plan-card .card-header > div:first-child { min-width: 0; }
+.card-actions { display: flex; gap: 2px; flex: none; }
+.card-actions .btn { padding: 0 8px; }
+.week-list { margin: 0; display: flex; flex-direction: column; gap: 2px; }
+.week-list > div { display: flex; gap: 12px; font-size: 0.875rem; }
+.week-list dt { width: 90px; flex: none; color: var(--color-text-secondary); text-transform: capitalize; }
+.week-list dd { margin: 0; font-variant-numeric: tabular-nums; }
+.week-list .off dd { color: var(--color-text-muted); }
+.week-editor { display: flex; flex-direction: column; border-top: 1px solid var(--color-border); }
+.week-day { display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--color-border); }
+.week-day-name { width: 90px; flex: none; font-weight: 500; text-transform: capitalize; padding-top: 8px; }
+.week-day-blocks { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 0; }
+.block-row, .holiday-row { display: flex; align-items: center; gap: 6px; }
+.block-row .input { width: 120px; }
+.holiday-row { margin-bottom: 6px; }
+.holiday-row input[type="date"] { width: 160px; flex: none; }
+.holiday-row input:not([type]) { flex: 1; min-width: 0; }
+.bulk-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 12px; margin-bottom: 12px; border-radius: var(--radius); background: var(--color-primary-tint); }
+.bulk-bar span { font-weight: 600; margin-right: auto; }
+.history-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--color-surface-subtle); }
+
+@media (max-width: 767px) {
+  .sidebar-clock { display: none; }
+  .week-day { flex-direction: column; gap: 4px; }
+  .week-day-name { padding-top: 0; }
+  .block-row .input { width: auto; flex: 1; min-width: 0; }
+  .holiday-row input[type="date"] { width: 140px; }
+}

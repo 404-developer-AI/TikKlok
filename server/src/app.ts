@@ -18,7 +18,9 @@ import { adminRoutes } from "./routes/admin.js";
 import { authRoutes } from "./routes/auth.js";
 import { employeeRoutes } from "./routes/employees.js";
 import { equipmentRoutes } from "./routes/equipment.js";
+import { planningRoutes } from "./routes/planning.js";
 import { securityRoutes } from "./routes/security.js";
+import { timeRoutes } from "./routes/time.js";
 import { setupRoutes } from "./routes/setup.js";
 import { countHit, isBlocked, isScannerPath, recordSignal } from "./security/detector.js";
 
@@ -86,7 +88,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   app.setErrorHandler((err, req, reply) => {
     const lang = languageOf(req);
     if (err instanceof HttpError) {
-      return reply.status(err.statusCode).send({ error: err.code, message: translate(lang, err.key, err.vars) });
+      return reply.status(err.statusCode).send({ ...err.extra, error: err.code, message: translate(lang, err.key, err.vars) });
     }
     if (err instanceof ZodError) {
       const issue = err.issues[0];
@@ -126,6 +128,8 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(employeeRoutes);
   await app.register(equipmentRoutes);
   await app.register(securityRoutes);
+  await app.register(planningRoutes);
+  await app.register(timeRoutes);
 
   // The built web app (web/dist). Unknown non-API GET routes fall back to
   // index.html so the client-side router can handle them.
