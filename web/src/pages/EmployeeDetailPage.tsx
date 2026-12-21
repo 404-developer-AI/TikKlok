@@ -87,6 +87,7 @@ const messages = defineMessages({
     noHolidayTemplate: "No public holiday template is linked for {year}, so public holidays on a day off are not added. Link one under Planning → Employees.",
     earnedDaysNote: "{counter} {n}: public holidays on a day off — {days}.",
     accruedNote: "{counter} {n}: automatic monthly increase — {months}.",
+    lockedNote: "{counter}: {n} still locked this year, released by an automatic increase (not in Remaining yet).",
     countersSetStart: "Set the start balance at the beginning of the year.",
     countersLater: "Requested and approved amounts come from leave requests and the leave entered on days in Hours.",
     previousYear: "Previous year",
@@ -184,6 +185,7 @@ const messages = defineMessages({
     noHolidayTemplate: "Er is geen feestdagentemplate gekoppeld voor {year}, dus feestdagen op een vrije dag komen er niet bij. Koppel er een onder Planning → Werknemers.",
     earnedDaysNote: "{counter} {n}: feestdagen op een vrije dag — {days}.",
     accruedNote: "{counter} {n}: automatische maandelijkse verhoging — {months}.",
+    lockedNote: "{counter}: nog {n} geblokkeerd dit jaar, komt vrij met een automatische verhoging (nog niet in Resterend).",
     countersSetStart: "Vul het startsaldo in aan het begin van het jaar.",
     countersLater: "Aangevraagde en goedgekeurde hoeveelheden komen uit de verlofaanvragen en het verlof dat op dagen in Prestaties staat.",
     previousYear: "Vorig jaar",
@@ -712,6 +714,13 @@ function CountersSection({ employeeId, canManage }: { employeeId: string; canMan
               n: `+${fmt(x.accrued)}`,
               months: x.accruedMonths.map(monthShort).join(", "),
             })}
+          </p>
+        ))}
+      {counters.data
+        ?.filter((x) => x.locked > 0)
+        .map((x) => (
+          <p key={`lock-${x.type}`} className="caption" style={{ marginTop: 4 }}>
+            {t("lockedNote", { counter: cat.counter(x.type, x.label), n: fmt(x.locked) })}
           </p>
         ))}
       {editing && <StartBalanceDialog employeeId={employeeId} counter={editing} onClose={() => setEditing(null)} />}

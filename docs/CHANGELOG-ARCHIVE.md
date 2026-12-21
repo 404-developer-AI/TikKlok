@@ -3,6 +3,15 @@
 Versions older than the three most recent ones, moved here from
 [CHANGELOG.md](../CHANGELOG.md). Newest first, same format.
 
+## [0.3.0] - 2026-12-21
+
+### Added
+
+- **Planning** tab with work schedule templates (time blocks per weekday, the gaps are the break) and public holiday templates per year. *Fetch Belgian public holidays* fills a template with the legal public holidays of a year; check and save. Templates are linked to several employees at once; a new work schedule starts from a chosen date. New permissions *View planning* and *Manage planning*.
+- **Time clock**: employees clock in and out from the sidebar or the phone's bottom bar. On a half day that runs more than 15 minutes over the plan, clocking out asks whether there was a break. New permission *Use the time clock* (in the Employee role).
+- **Hours** tab: a month overview of all employees and, per employee, every day with planning, time clock, calculation start and end, break, worked time, difference and points to check. Employees correct the calculation of their own open days; HR or the employer approves per day or per month and can reopen a day. Servicedesk columns are placeholders for a later version. New permissions *View hours*, *Correct hours* and *Approve hours*.
+- The *Paid public holiday* counter adds a day for every public holiday on a day the employee does not work (column *Added*).
+
 ## [0.2.4] - 2026-12-21
 
 ### Added
@@ -88,6 +97,7 @@ Do not install this version; use 0.2.1.
 - CI: typecheck, build, check that migrations match the schema, check for real e-mail addresses and secrets, gitleaks.
 - Documentation: architecture, deployment, roadmap, changelog, CLAUDE.md.
 
+[0.3.0]: https://github.com/404-developer-AI/TikKlok/compare/v0.2.4...v0.3.0
 [0.2.4]: https://github.com/404-developer-AI/TikKlok/compare/v0.2.3...v0.2.4
 [0.2.3]: https://github.com/404-developer-AI/TikKlok/compare/v0.2.2...v0.2.3
 [0.2.2]: https://github.com/404-developer-AI/TikKlok/compare/v0.2.1...v0.2.2

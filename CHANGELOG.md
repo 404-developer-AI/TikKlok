@@ -8,6 +8,12 @@ versions move to [docs/CHANGELOG-ARCHIVE.md](docs/CHANGELOG-ARCHIVE.md).
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-21
+
+### Added
+
+- *Planning → Counters*: an automatic counter increase now has a **release day** (1 to 28, for example the 15th) and an optional **maximum per year** (for example 12 ADV days of 8 hours = 96 hours). What is still to be released this year shows as *locked* on the employee's counters and on their Leave page; it does not count in the balance until it is released. Existing rules keep releasing on the 1st without a maximum.
+
 ## [0.5.0] - 2026-12-21
 
 ### Added
@@ -43,16 +49,7 @@ versions move to [docs/CHANGELOG-ARCHIVE.md](docs/CHANGELOG-ARCHIVE.md).
 - Counters and leave open on the right year around midnight on New Year's Eve (Belgian time).
 - *Approve month* also approved today while the employee was still clocked in. Today can be approved once the employee has clocked out.
 
-## [0.3.0] - 2026-12-21
-
-### Added
-
-- **Planning** tab with work schedule templates (time blocks per weekday, the gaps are the break) and public holiday templates per year. *Fetch Belgian public holidays* fills a template with the legal public holidays of a year; check and save. Templates are linked to several employees at once; a new work schedule starts from a chosen date. New permissions *View planning* and *Manage planning*.
-- **Time clock**: employees clock in and out from the sidebar or the phone's bottom bar. On a half day that runs more than 15 minutes over the plan, clocking out asks whether there was a break. New permission *Use the time clock* (in the Employee role).
-- **Hours** tab: a month overview of all employees and, per employee, every day with planning, time clock, calculation start and end, break, worked time, difference and points to check. Employees correct the calculation of their own open days; HR or the employer approves per day or per month and can reopen a day. Servicedesk columns are placeholders for a later version. New permissions *View hours*, *Correct hours* and *Approve hours*.
-- The *Paid public holiday* counter adds a day for every public holiday on a day the employee does not work (column *Added*).
-
-[Unreleased]: https://github.com/404-developer-AI/TikKlok/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/404-developer-AI/TikKlok/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/404-developer-AI/TikKlok/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/404-developer-AI/TikKlok/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/404-developer-AI/TikKlok/compare/v0.3.0...v0.4.0
-[0.3.0]: https://github.com/404-developer-AI/TikKlok/compare/v0.2.4...v0.3.0

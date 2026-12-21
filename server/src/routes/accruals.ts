@@ -32,6 +32,8 @@ const RuleBody = z.object({
   counterType: z.string().refine((v) => COUNTER_TYPES.some((c) => c.key === v), "pickFromList"),
   amount: z.number().positive("accrualAmountRange").max(L.amountMax, "accrualAmountRange"),
   fromMonth: Month,
+  dayOfMonth: z.number().int().min(1, "accrualDayRange").max(28, "accrualDayRange").default(1),
+  yearTotal: z.number().positive("accrualYearTotalRange").max(L.yearTotalMax, "accrualYearTotalRange").nullable().default(null),
   scope: z.enum(["all", "only", "except"], "pickFromList"),
   employeeIds: z.array(z.uuid()).max(L.employees).default([]),
 });
@@ -46,6 +48,8 @@ function dto(r: Row): AccrualRuleDto {
     counterType: r.counterType as CounterTypeKey,
     amount: r.amount,
     fromMonth: r.fromMonth,
+    dayOfMonth: r.dayOfMonth,
+    yearTotal: r.yearTotal,
     scope: r.scope as AccrualRuleDto["scope"],
     employeeIds: r.employeeIds,
     skippedMonths: r.skippedMonths,
@@ -54,8 +58,18 @@ function dto(r: Row): AccrualRuleDto {
   };
 }
 
-function view(r: Pick<Row, "name" | "active" | "counterType" | "amount" | "fromMonth" | "scope" | "employeeIds">) {
-  return { name: r.name, active: r.active, counterType: r.counterType, amount: r.amount, fromMonth: r.fromMonth, scope: r.scope, employeeIds: r.employeeIds };
+function view(r: Pick<Row, "name" | "active" | "counterType" | "amount" | "fromMonth" | "dayOfMonth" | "yearTotal" | "scope" | "employeeIds">) {
+  return {
+    name: r.name,
+    active: r.active,
+    counterType: r.counterType,
+    amount: r.amount,
+    fromMonth: r.fromMonth,
+    dayOfMonth: r.dayOfMonth,
+    yearTotal: r.yearTotal,
+    scope: r.scope,
+    employeeIds: r.employeeIds,
+  };
 }
 
 async function validate(body: z.infer<typeof RuleBody>, existing: Row | null) {
@@ -65,6 +79,7 @@ async function validate(body: z.infer<typeof RuleBody>, existing: Row | null) {
     if (body.fromMonth < addMonths(current, -L.monthsBack)) throw badRequest("accrualTooFarBack", { months: L.monthsBack });
     if (body.fromMonth > addMonths(current, 24)) throw badRequest("accrualTooFarAhead");
   }
+  if (body.yearTotal != null && body.yearTotal < body.amount) throw badRequest("accrualYearTotalBelowAmount");
   const ids = [...new Set(body.employeeIds)];
   if (body.scope !== "all" && !ids.length) throw badRequest("pickEmployees");
   if (ids.length) {

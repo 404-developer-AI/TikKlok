@@ -26,7 +26,7 @@ export function useLeaveYear(year: number, enabled: boolean) {
 
 /** True when a counter has a balance or a pending request. */
 export function hasBalance(counters: CounterDto[]): boolean {
-  return counters.some((c) => c.remaining !== 0 || c.requested !== 0);
+  return counters.some((c) => c.remaining !== 0 || c.requested !== 0 || c.locked > 0);
 }
 
 /** Counters with a balance or a pending request; counters at 0 are left out. */
@@ -34,7 +34,7 @@ export function LeaveCounters({ counters }: { counters: CounterDto[] }) {
   const t = useT(leaveMessages);
   const cat = useCatalog();
   const amount = useLeaveAmount();
-  const shown = counters.filter((c) => c.remaining !== 0 || c.requested !== 0);
+  const shown = counters.filter((c) => c.remaining !== 0 || c.requested !== 0 || c.locked > 0);
   if (!shown.length) return <p className="muted">{t("countersEmpty")}</p>;
   return (
     <div className="leave-counters">
@@ -43,6 +43,7 @@ export function LeaveCounters({ counters }: { counters: CounterDto[] }) {
           <div className="stat-label">{cat.counter(c.type, c.label)}</div>
           <div className="stat-value">{amount(c.remaining, c.unit)}</div>
           {c.requested !== 0 && <div className="caption">{t("requestedNote", { n: amount(c.requested, c.unit) })}</div>}
+          {c.locked > 0 && <div className="caption">{t("lockedNote", { n: amount(c.locked, c.unit) })}</div>}
         </div>
       ))}
     </div>

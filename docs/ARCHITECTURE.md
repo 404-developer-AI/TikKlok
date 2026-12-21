@@ -189,17 +189,21 @@ anyone has an account.
   `employee_counters` stores one row per employee, counter and year; no row
   means a start balance of 0.
 - Automatic counter increases (`employees.accruals`, *Planning → Counters*):
-  a rule in `counter_accrual_rules` adds an amount to one counter at the
-  start of every month, for all employees, only some or all but some. An
+  a rule in `counter_accrual_rules` adds an amount to one counter on its
+  release day (`day_of_month`, 1–28) of every month, for all employees, only
+  some or all but some, optionally up to `year_total` per employee and
+  calendar year (the last release of a year is cut off at that maximum). An
   hourly job (`server/src/leave/accruals.ts`, also run right after a rule
   changes) writes one `counter_accruals` row per employee, rule and month
   (unique, so it never adds twice) for every month from the rule's first
-  month up to the current month, for employees in service on the 1st. It
+  month whose release day has come, for employees in service on that day. It
   catches up after downtime. Undoing a month deletes its rows and records the
   month in `skipped_months`, so the job does not add it again; restoring
   removes it from that list. A rule that has added something cannot be
   deleted, only turned off. The increases count in *remaining* and show as
-  *added* on the employee's counters.
+  *added* on the employee's counters. What active rules will still release
+  in a year (future release days, capped by the maximum) is `locked` on the
+  counter: shown, but not part of *remaining*.
 - The payroll export to keep supporting is the social secretariat's
   `RegisterTime` XML, one file per month:
   - `CreationDate`, `DateRange` (`From`, `To`) and `CostCenterType`;

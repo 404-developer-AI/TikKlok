@@ -17,6 +17,10 @@ export interface AccrualRuleDto {
   amount: number;
   /** First month that gets the increase, "YYYY-MM". */
   fromMonth: string;
+  /** Day of the month the amount is released (1–28). */
+  dayOfMonth: number;
+  /** At most this much per employee and calendar year (for example 12 ADV days); null = no maximum. */
+  yearTotal: number | null;
   scope: AccrualScope;
   /** Employees for `only` and `except`. */
   employeeIds: string[];
@@ -46,6 +50,7 @@ export const ACCRUAL_LIMITS = {
   rules: 20,
   nameLength: 80,
   amountMax: 100,
+  yearTotalMax: 1000,
   employees: 500,
   /** How many months a new rule may reach back. */
   monthsBack: 12,

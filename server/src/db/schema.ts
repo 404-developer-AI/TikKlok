@@ -544,6 +544,10 @@ export const counterAccrualRules = pgTable("counter_accrual_rules", {
   amount: numeric("amount", { precision: 8, scale: 2, mode: "number" }).notNull(),
   /** First month, "YYYY-MM". */
   fromMonth: text("from_month").notNull(),
+  /** Day of the month the amount is released (1–28). */
+  dayOfMonth: integer("day_of_month").notNull().default(1),
+  /** At most this much per employee and calendar year; null = no maximum. */
+  yearTotal: numeric("year_total", { precision: 8, scale: 2, mode: "number" }),
   scope: text("scope").notNull().default("all"),
   employeeIds: jsonb("employee_ids").$type<string[]>().notNull().default([]),
   /** Months ("YYYY-MM") that were undone; the job does not add them again. */

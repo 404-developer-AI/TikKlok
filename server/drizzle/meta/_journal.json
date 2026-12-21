@@ -78,6 +78,13 @@
       "when": 1797860332344,
       "tag": "0010_counter_accruals",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797861440020,
+      "tag": "0011_accrual_release_day",
+      "breakpoints": true
     }
   ]
 }
