@@ -195,6 +195,8 @@ export interface CounterDto {
   accruedMonths: string[];
   /** Still to be released this year by active automatic increases (not part of `remaining`). */
   locked: number;
+  /** The next automatic release this year: its date ("YYYY-MM-DD") and amount. */
+  nextRelease: { date: string; amount: number } | null;
   /** Filled by the leave module (planned); 0 until then. */
   requested: number;
   approved: number;

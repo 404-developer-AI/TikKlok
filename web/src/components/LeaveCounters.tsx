@@ -4,6 +4,7 @@ import { useCatalog } from "../i18n/catalog";
 import { leaveMessages, useLeaveAmount } from "../i18n/leave";
 import { useT } from "../i18n";
 import { api } from "../lib/api";
+import { useFormat } from "../lib/format";
 
 export interface MyLeave {
   employeeId: string | null;
@@ -34,6 +35,7 @@ export function LeaveCounters({ counters }: { counters: CounterDto[] }) {
   const t = useT(leaveMessages);
   const cat = useCatalog();
   const amount = useLeaveAmount();
+  const f = useFormat();
   const shown = counters.filter((c) => c.remaining !== 0 || c.requested !== 0 || c.locked > 0);
   if (!shown.length) return <p className="muted">{t("countersEmpty")}</p>;
   return (
@@ -43,7 +45,15 @@ export function LeaveCounters({ counters }: { counters: CounterDto[] }) {
           <div className="stat-label">{cat.counter(c.type, c.label)}</div>
           <div className="stat-value">{amount(c.remaining, c.unit)}</div>
           {c.requested !== 0 && <div className="caption">{t("requestedNote", { n: amount(c.requested, c.unit) })}</div>}
-          {c.locked > 0 && <div className="caption">{t("lockedNote", { n: amount(c.locked, c.unit) })}</div>}
+          {c.locked > 0 && (
+            <div className="caption">
+              {t("lockedNote", {
+                n: amount(c.locked, c.unit),
+                next: amount(c.nextRelease?.amount ?? 0, c.unit),
+                date: c.nextRelease ? f.date(c.nextRelease.date) : "",
+              })}
+            </div>
+          )}
         </div>
       ))}
     </div>

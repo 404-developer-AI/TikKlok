@@ -103,8 +103,14 @@ export async function accrueRule(rule: Rule, actorUserId: string | null = null):
  * counter: future release dates in that year (not undone, not yet released,
  * while in service), capped by the rule's maximum per year.
  */
-export async function lockedFor(employeeId: string, year: number): Promise<Map<string, number>> {
-  const out = new Map<string, number>();
+export interface Locked {
+  amount: number;
+  /** The first upcoming release of any rule on this counter. */
+  next: { date: string; amount: number } | null;
+}
+
+export async function lockedFor(employeeId: string, year: number): Promise<Map<string, Locked>> {
+  const out = new Map<string, Locked>();
   const [person] = await db
     .select({ startDate: schema.employees.startDate, endDate: schema.employees.endDate })
     .from(schema.employees)
@@ -128,7 +134,13 @@ export async function lockedFor(employeeId: string, year: number): Promise<Map<s
     );
     let pending = rule.amount * upcoming.length;
     if (rule.yearTotal != null) pending = Math.min(pending, Math.max(0, rule.yearTotal - done.reduce((s, d) => s + d.amount, 0)));
-    if (pending > 0) out.set(rule.counterType, round2((out.get(rule.counterType) ?? 0) + pending));
+    if (pending <= 0) continue;
+    const next = { date: releaseDate(rule, upcoming[0]!), amount: round2(Math.min(rule.amount, pending)) };
+    const e = out.get(rule.counterType) ?? { amount: 0, next: null };
+    e.amount = round2(e.amount + pending);
+    if (!e.next || next.date < e.next.date) e.next = next;
+    else if (next.date === e.next.date) e.next = { date: next.date, amount: round2(e.next.amount + next.amount) };
+    out.set(rule.counterType, e);
   }
   return out;
 }

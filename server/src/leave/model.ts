@@ -255,7 +255,8 @@ export async function countersFor(employeeId: string, year: number): Promise<Cou
       approved,
       accrued: accrued.get(t.key)?.total ?? 0,
       accruedMonths: accrued.get(t.key)?.months ?? [],
-      locked: locked.get(t.key) ?? 0,
+      locked: locked.get(t.key)?.amount ?? 0,
+      nextRelease: locked.get(t.key)?.next ?? null,
       remaining: Math.round((openingBalance + earned + (accrued.get(t.key)?.total ?? 0) - approved) * 100) / 100,
     };
   });

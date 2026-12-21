@@ -3,6 +3,29 @@
 Versions older than the three most recent ones, moved here from
 [CHANGELOG.md](../CHANGELOG.md). Newest first, same format.
 
+## [0.4.0] - 2026-12-21
+
+### Added
+
+- **Automatic clock-out**: a clock that is still open at 22:00 closes automatically. The day is marked *Not clocked out* in Hours (highlighted row, *auto* next to the clock time) and counts no hours until the employee or HR fills in the real end time; *Approve month* skips it. The clock reminds the employee of days that are still open. Turn it off or change the time under *Planning → Time clock*.
+- **Leave** tab: employees request leave on a counter for a period (whole days, or a half day or hours on one date). Weekends, public holidays and days off do not count. The form shows what it takes and the remaining balance, and warns when a counter would go below zero. A pending request can be withdrawn; cancelling approved leave is a request that the employer or HR approves. New permissions *Request leave* (Employee role), *View leave*, *Approve leave* and *Change leave on a day* (Employer and HR).
+- The employer, HR or an admin approves or refuses requests under *Leave → To decide*, with an optional note; the menu shows how many are waiting. Nobody decides on their own leave.
+- Approved leave shows in *Hours* and counts in the difference; HR and the employer can add, change or remove leave on a day of another employee (for example sickness) in the day correction.
+- The home page shows your counters that are not at 0 and your requests waiting for a decision. The employee's counters show requested and approved leave.
+- **Recuperation from overtime**: the difference of every approved day in *Hours* (overtime adds, short time takes away, to the minute) goes to the *Recuperation* counter, in the *Added* column. Reopening a day takes it out again.
+- **Clock rules** under *Planning → Time clock*: turn a clock time into the calculation start or end, for example clocked in from 08:15 to 08:30 → 08:30, or round a late clock-in up to the next quarter. Each rule sets clock-in or clock-out, a time window, the days, a fixed time / keep the clock time / round up, down or to the nearest step, and applies to everyone, only some employees or everyone except some. The first matching rule counts; a *Try it* box shows the result for an employee and time. The time clock line in *Hours* keeps the real clock time, a manual correction always wins, and approved days keep the times they were approved with.
+- **Leave e-mails**: new requests and cancellations go to the approvers, decisions to the employee, sent with Microsoft Graph from a mailbox you choose under *Settings → Leave e-mails* (needs the application permission `Mail.Send`), with a test button.
+
+- The employee's counters show which public holidays on a day off were added to *Paid public holiday*, and say so when no holiday template is linked for the year. The *Added* column now also shows on a phone.
+
+### Fixed
+
+- Leave on a day that was also worked, or more leave than planned, no longer counts as overtime (and so no longer adds to recuperation): leave only fills the planned time that was not worked.
+- Asking to cancel approved leave at the same moment as an approver decides can no longer create a cancellation for leave that is already cancelled.
+- Clocking out by hand at the moment of the automatic clock-out can no longer close the clock twice, and the automatic clock-out leaves approved days alone.
+- Counters and leave open on the right year around midnight on New Year's Eve (Belgian time).
+- *Approve month* also approved today while the employee was still clocked in. Today can be approved once the employee has clocked out.
+
 ## [0.3.0] - 2026-12-21
 
 ### Added
@@ -97,6 +120,7 @@ Do not install this version; use 0.2.1.
 - CI: typecheck, build, check that migrations match the schema, check for real e-mail addresses and secrets, gitleaks.
 - Documentation: architecture, deployment, roadmap, changelog, CLAUDE.md.
 
+[0.4.0]: https://github.com/404-developer-AI/TikKlok/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/404-developer-AI/TikKlok/compare/v0.2.4...v0.3.0
 [0.2.4]: https://github.com/404-developer-AI/TikKlok/compare/v0.2.3...v0.2.4
 [0.2.3]: https://github.com/404-developer-AI/TikKlok/compare/v0.2.2...v0.2.3

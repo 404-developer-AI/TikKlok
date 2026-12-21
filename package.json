@@ -1,6 +1,6 @@
 {
   "name": "tikklok",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "private": true,
   "description": "Time clock and leave requests for employees, employers and HR.",
   "license": "UNLICENSED",
