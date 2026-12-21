@@ -131,7 +131,10 @@ function usePeriod() {
   const l = useT(leaveMessages);
   return (r: LeaveRequestDto) => {
     const dates = r.from === r.to ? f.date(r.from) : `${f.date(r.from)} – ${f.date(r.to)}`;
-    return r.portion === "full" ? dates : `${dates} · ${l(`portion_${r.portion}`)}`;
+    if (r.portion === "full") return dates;
+    if (r.portion === "half" && r.halfPart) return `${dates} · ${l(r.halfPart === "am" ? "half_am" : "half_pm")}`;
+    if (r.portion === "hours" && r.startTime && r.endTime) return `${dates} · ${r.startTime}–${r.endTime}`;
+    return `${dates} · ${l(`portion_${r.portion}`)}`;
   };
 }
 

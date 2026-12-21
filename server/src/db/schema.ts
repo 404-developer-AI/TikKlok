@@ -493,6 +493,11 @@ export const leaveRequests = pgTable(
     fromDate: date("from_date").notNull(),
     toDate: date("to_date").notNull(),
     portion: text("portion").notNull(),
+    /** Half day: `am` or `pm` (null on requests from before 0.7). */
+    halfPart: text("half_part"),
+    /** Hours: the times asked for, "HH:MM" (null on requests from before 0.7). */
+    startTime: text("start_time"),
+    endTime: text("end_time"),
     /** `LeaveDayAmount[]`: what the request takes per date, computed from the planning (again at approval). */
     days: jsonb("days").notNull().default([]),
     comment: text("comment").notNull().default(""),
@@ -511,6 +516,7 @@ export const leaveRequests = pgTable(
     check("leave_requests_portion", sql`${t.portion} IN ('full', 'half', 'hours')`),
     check("leave_requests_status", sql`${t.status} IN ('pending', 'approved', 'refused', 'withdrawn', 'cancelled')`),
     check("leave_requests_dates", sql`${t.toDate} >= ${t.fromDate}`),
+    check("leave_requests_half_part", sql`${t.halfPart} IS NULL OR ${t.halfPart} IN ('am', 'pm')`),
   ],
 );
 
@@ -598,6 +604,11 @@ export const calendarEvents = pgTable(
       .references(() => employees.id, { onDelete: "cascade" }),
     kind: text("kind").notNull(),
     leaveRequestId: uuid("leave_request_id").references(() => leaveRequests.id, { onDelete: "cascade" }),
+    /** Leave: the working day of the request this event is for (one event per day). */
+    leaveDate: date("leave_date"),
+    /** Leave: the times of the event, "HH:MM" (null = all day). */
+    startTime: text("start_time"),
+    endTime: text("end_time"),
     holidayDate: date("holiday_date"),
     holidayName: text("holiday_name").notNull().default(""),
     /** Mailbox (Entra object id or e-mail address) and calendar the event was made in. */
@@ -613,7 +624,7 @@ export const calendarEvents = pgTable(
     updatedAt: updatedAt(),
   },
   (t) => [
-    uniqueIndex("calendar_events_leave_uq").on(t.leaveRequestId),
+    uniqueIndex("calendar_events_leave_day_uq").on(t.leaveRequestId, t.leaveDate),
     uniqueIndex("calendar_events_holiday_uq").on(t.employeeId, t.holidayDate),
     check("calendar_events_kind", sql`${t.kind} IN ('leave', 'holiday')`),
   ],

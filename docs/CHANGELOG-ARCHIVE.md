@@ -3,6 +3,12 @@
 Versions older than the three most recent ones, moved here from
 [CHANGELOG.md](../CHANGELOG.md). Newest first, same format.
 
+## [0.5.1] - 2026-12-21
+
+### Added
+
+- *Planning → Counters*: an automatic counter increase now has a **release day** (1 to 28, for example the 15th) and an optional **maximum per year** (for example 12 ADV days of 8 hours = 96 hours). What is still to be released this year shows as *locked* on the employee's counters and on their Leave page; it does not count in the balance until it is released. Existing rules keep releasing on the 1st without a maximum.
+
 ## [0.5.0] - 2026-12-21
 
 ### Added
@@ -132,6 +138,7 @@ Do not install this version; use 0.2.1.
 - CI: typecheck, build, check that migrations match the schema, check for real e-mail addresses and secrets, gitleaks.
 - Documentation: architecture, deployment, roadmap, changelog, CLAUDE.md.
 
+[0.5.1]: https://github.com/404-developer-AI/TikKlok/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/404-developer-AI/TikKlok/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/404-developer-AI/TikKlok/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/404-developer-AI/TikKlok/compare/v0.2.4...v0.3.0

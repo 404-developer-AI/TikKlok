@@ -92,6 +92,13 @@
       "when": 1797863512699,
       "tag": "0012_calendar_sync",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797865509167,
+      "tag": "0013_leave_part_of_day",
+      "breakpoints": true
     }
   ]
 }

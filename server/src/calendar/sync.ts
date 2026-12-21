@@ -2,7 +2,9 @@
  * Writes leave requests and public holidays to the Microsoft 365 calendar
  * chosen per employee (`employees.calendar_id`).
  *
- * Leave: one all-day event per request, kept in step with its status.
+ * Leave: one event per working day of a request, at the planned time it
+ * covers (the whole planned day, the morning or afternoon blocks, or the
+ * hours asked for), kept in step with its status.
  * Pending → "Reserved: leave requested" (tentative), approved → "Leave /
  * counter" (out of office), refused / withdrawn / cancelled → removed. Titles
  * are in the employee's language. No category is set, so Outlook uses its
@@ -19,6 +21,7 @@ import {
   localeOf,
   type HolidaySyncEmployeeDto,
   type LeaveDayAmount,
+  type LeavePortion,
   type UiLanguage,
 } from "@tikklok/shared";
 import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
@@ -27,6 +30,7 @@ import { createEvent, deleteEvent, updateEvent, type CalendarEvent } from "../au
 import { db, schema } from "../db/index.js";
 import { HttpError } from "../lib/errors.js";
 import { translate, type MessageKey } from "../lib/messages.js";
+import { leaveSpanOn, partOfRequest, plannedBlocks } from "../leave/model.js";
 import { blocksFor, loadAssignments, loadHolidays, todayLocal } from "../time/model.js";
 
 export interface Mailbox {
@@ -77,21 +81,41 @@ function counterName(lang: UiLanguage, key: string): string {
 }
 
 type Request = typeof schema.leaveRequests.$inferSelect;
+type Row = typeof schema.calendarEvents.$inferSelect;
 type State = "pending" | "approved";
 
-function leaveEvent(lang: UiLanguage, r: Request, state: State): CalendarEvent {
+/** One working day of a request with the time it covers (null = all day). */
+interface DayPlan {
+  date: string;
+  start: string | null;
+  end: string | null;
+}
+
+/** The working days of a request, each with the planned time the leave covers. */
+async function dayPlans(r: Request): Promise<DayPlan[]> {
+  const dates = (r.days as LeaveDayAmount[]).filter((d) => d.minutes > 0).map((d) => d.date);
+  const blocks = await plannedBlocks(r.employeeId, r.fromDate, r.toDate);
+  const part = partOfRequest(r);
+  return dates.map((date) => {
+    const span = leaveSpanOn(blocks.get(date) ?? [], r.portion as LeavePortion, part);
+    return { date, start: span?.start ?? null, end: span?.end ?? null };
+  });
+}
+
+function leaveEvent(lang: UiLanguage, r: Request, state: State, day: DayPlan): CalendarEvent {
   let title =
     state === "pending" ? translate(lang, "calendarLeavePending") : translate(lang, "calendarLeaveApproved", { counter: counterName(lang, r.counterType) });
-  if (r.portion === "half") title = translate(lang, "calendarHalfDay", { title });
-  if (r.portion === "hours") {
+  // Without times (no planning, or a request from before 0.7) the title says how much.
+  if (!day.start && r.portion === "half") title = translate(lang, "calendarHalfDay", { title });
+  if (!day.start && r.portion === "hours") {
     const minutes = (r.days as LeaveDayAmount[]).reduce((s, d) => s + d.minutes, 0);
     title = translate(lang, "calendarHours", { title, n: (minutes / 60).toLocaleString(localeOf(lang), { maximumFractionDigits: 2 }) });
   }
-  return { subject: title, from: r.fromDate, to: r.toDate, showAs: state === "pending" ? "tentative" : "oof" };
+  return { subject: title, from: day.date, to: day.date, start: day.start, end: day.end, showAs: state === "pending" ? "tentative" : "oof" };
 }
 
 /**
- * Brings the calendar event of one leave request in line with its status.
+ * Brings the calendar events of one leave request in line with its status.
  * A cancellation request leads to the request it cancels. Throws nothing.
  */
 export async function syncLeaveRequest(requestId: string, log?: FastifyBaseLogger): Promise<void> {
@@ -106,51 +130,80 @@ export async function syncLeaveRequest(requestId: string, log?: FastifyBaseLogge
   }
 }
 
-async function syncTake(r: Request): Promise<void> {
-  const [existing] = await db.select().from(schema.calendarEvents).where(eq(schema.calendarEvents.leaveRequestId, r.id));
-  const desired: State | null = r.status === "pending" || r.status === "approved" ? r.status : null;
+async function remove(row: Row): Promise<void> {
+  try {
+    if (row.eventId) await deleteEvent(row.mailbox, row.eventId);
+    await db.delete(schema.calendarEvents).where(eq(schema.calendarEvents.id, row.id));
+  } catch (err) {
+    await db.update(schema.calendarEvents).set({ error: errorKey(err), updatedAt: new Date() }).where(eq(schema.calendarEvents.id, row.id));
+  }
+}
 
+/** One event per working day of the request; days that no longer belong to it are removed. */
+async function syncTake(r: Request): Promise<void> {
+  const existing = await db.select().from(schema.calendarEvents).where(eq(schema.calendarEvents.leaveRequestId, r.id));
+  const desired: State | null = r.status === "pending" || r.status === "approved" ? r.status : null;
   if (!desired) {
-    if (!existing) return;
-    try {
-      if (existing.eventId) await deleteEvent(existing.mailbox, existing.eventId);
-      await db.delete(schema.calendarEvents).where(eq(schema.calendarEvents.id, existing.id));
-    } catch (err) {
-      await db.update(schema.calendarEvents).set({ error: errorKey(err), updatedAt: new Date() }).where(eq(schema.calendarEvents.id, existing.id));
-    }
+    for (const row of existing) await remove(row);
     return;
   }
 
-  if (existing?.eventId && existing.state === desired && !existing.error) return;
   const box = await mailboxOf(r.employeeId);
   if (!box) return;
   // Nothing new for an employee without a calendar, nor for leave that is over.
-  if (!existing && (!box.calendarId || r.toDate < todayLocal())) return;
-  const mailbox = existing?.mailbox ?? box.mailbox;
-  const calendarId = existing?.eventId ? existing.calendarId : (box.calendarId ?? existing!.calendarId);
-  const event = leaveEvent(box.language, r, desired);
-  try {
-    let eventId = existing?.eventId ?? null;
-    // Deleted in Outlook in the meantime: make it again.
-    if (eventId && !(await updateEvent(mailbox, eventId, event))) eventId = null;
-    if (!eventId) eventId = await createEvent(mailbox, calendarId, event);
-    await save(existing?.id, { employeeId: r.employeeId, leaveRequestId: r.id, mailbox, calendarId, eventId, state: desired, error: "" });
-  } catch (err) {
-    await save(existing?.id, {
+  if (!existing.length && (!box.calendarId || r.toDate < todayLocal())) return;
+  const calendarId = box.calendarId ?? existing[0]?.calendarId;
+  if (!calendarId) return;
+  const mailbox = existing[0]?.mailbox ?? box.mailbox;
+  const plans = await dayPlans(r);
+
+  // Days that are no longer part of it, and all-day events from before 0.7.
+  for (const row of existing.filter((e) => !plans.some((p) => p.date === e.leaveDate))) await remove(row);
+
+  for (const day of plans) {
+    const row = existing.find((e) => e.leaveDate === day.date);
+    if (row?.eventId && row.state === desired && !row.error && row.startTime === day.start && row.endTime === day.end) continue;
+    const event = leaveEvent(box.language, r, desired, day);
+    const base = {
       employeeId: r.employeeId,
       leaveRequestId: r.id,
-      mailbox,
-      calendarId,
-      eventId: existing?.eventId ?? null,
-      state: existing?.state ?? desired,
-      error: errorKey(err),
-    });
+      leaveDate: day.date,
+      mailbox: row?.mailbox ?? mailbox,
+      calendarId: row?.eventId ? row.calendarId : calendarId,
+    };
+    try {
+      let eventId = row?.eventId ?? null;
+      // Deleted in Outlook in the meantime: make it again.
+      if (eventId && !(await updateEvent(base.mailbox, eventId, event))) eventId = null;
+      if (!eventId) eventId = await createEvent(base.mailbox, base.calendarId, event);
+      await save(row?.id, { ...base, eventId, state: desired, startTime: day.start, endTime: day.end, error: "" });
+    } catch (err) {
+      await save(row?.id, {
+        ...base,
+        eventId: row?.eventId ?? null,
+        state: row?.state ?? desired,
+        startTime: row?.startTime ?? null,
+        endTime: row?.endTime ?? null,
+        error: errorKey(err),
+      });
+    }
   }
 }
 
 async function save(
   id: string | undefined,
-  v: { employeeId: string; leaveRequestId: string; mailbox: string; calendarId: string; eventId: string | null; state: string; error: string },
+  v: {
+    employeeId: string;
+    leaveRequestId: string;
+    leaveDate: string;
+    mailbox: string;
+    calendarId: string;
+    eventId: string | null;
+    state: string;
+    startTime: string | null;
+    endTime: string | null;
+    error: string;
+  },
 ) {
   if (id) await db.update(schema.calendarEvents).set({ ...v, updatedAt: new Date() }).where(eq(schema.calendarEvents.id, id));
   else await db.insert(schema.calendarEvents).values({ ...v, kind: "leave" }).onConflictDoNothing();
@@ -168,12 +221,12 @@ export function queueLeaveSync(log: FastifyBaseLogger, requestId: string): void 
 async function requestsToSync(employeeId?: string): Promise<string[]> {
   const only = employeeId ? sql`AND r.employee_id = ${employeeId}` : sql``;
   const res = await db.execute<{ id: string }>(sql`
-    SELECT r.id FROM leave_requests r
+    SELECT DISTINCT r.id, r.created_at FROM leave_requests r
     JOIN employees e ON e.id = r.employee_id
     LEFT JOIN calendar_events c ON c.leave_request_id = r.id
     WHERE r.kind = 'take' ${only} AND (
       (c.id IS NULL AND e.calendar_id IS NOT NULL AND r.status IN ('pending', 'approved') AND r.to_date >= ${todayLocal()})
-      OR (c.id IS NOT NULL AND (c.error <> '' OR c.state <> r.status))
+      OR (c.id IS NOT NULL AND (c.error <> '' OR c.state <> r.status OR c.leave_date IS NULL))
     )
     ORDER BY r.created_at LIMIT 200`);
   return res.rows.map((x) => x.id);

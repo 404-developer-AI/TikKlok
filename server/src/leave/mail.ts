@@ -30,6 +30,9 @@ export interface MailRequest {
   toDate: string;
   days: unknown;
   comment: string;
+  halfPart?: string | null;
+  startTime?: string | null;
+  endTime?: string | null;
 }
 
 interface Recipient {
@@ -56,7 +59,10 @@ function describe(lang: UiLanguage, r: MailRequest): MessageVars {
   const amount = leaveAmount(r.days as LeaveDayAmount[], unit).toLocaleString(localeOf(lang));
   return {
     counter: counterName(lang, r.counterType),
-    period: r.fromDate === r.toDate ? dateText(lang, r.fromDate) : `${dateText(lang, r.fromDate)} – ${dateText(lang, r.toDate)}`,
+    period:
+      (r.fromDate === r.toDate ? dateText(lang, r.fromDate) : `${dateText(lang, r.fromDate)} – ${dateText(lang, r.toDate)}`) +
+      (r.halfPart ? `, ${translate(lang, r.halfPart === "am" ? "mailMorning" : "mailAfternoon")}` : "") +
+      (r.startTime && r.endTime ? `, ${r.startTime}–${r.endTime}` : ""),
     amount: translate(lang, unit === "days" ? "mailDays" : "mailHours", { n: amount }),
   };
 }

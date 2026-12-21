@@ -8,6 +8,13 @@ versions move to [docs/CHANGELOG-ARCHIVE.md](docs/CHANGELOG-ARCHIVE.md).
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-21
+
+### Changed
+
+- **Requesting leave**: first choose whole days, half day or hours. A half day is a date plus *morning* or *afternoon* (the planned blocks before or after the longest break; a day with one block is split in the middle). Hours are a date plus a start and end time; only the planned time in between counts, a break does not. The form shows the time it covers, and request lists and e-mails show the half or the times.
+- **Calendar**: leave is now a block per working day at the planned time instead of an all-day event: a whole day from the first planned start to the last planned end (for example 08:30–17:00), a half day its morning or afternoon, hours exactly the times asked for. Existing all-day events are replaced automatically.
+
 ## [0.6.0] - 2026-12-21
 
 ### Added
@@ -22,13 +29,7 @@ versions move to [docs/CHANGELOG-ARCHIVE.md](docs/CHANGELOG-ARCHIVE.md).
 
 - A locked counter balance now says when the next part is released and how much, on the employee's counters and on their Leave page (for example "96.00 h locked; next 8.00 h on 15/01/2027").
 
-## [0.5.1] - 2026-12-21
-
-### Added
-
-- *Planning → Counters*: an automatic counter increase now has a **release day** (1 to 28, for example the 15th) and an optional **maximum per year** (for example 12 ADV days of 8 hours = 96 hours). What is still to be released this year shows as *locked* on the employee's counters and on their Leave page; it does not count in the balance until it is released. Existing rules keep releasing on the 1st without a maximum.
-
-[Unreleased]: https://github.com/404-developer-AI/TikKlok/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/404-developer-AI/TikKlok/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/404-developer-AI/TikKlok/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/404-developer-AI/TikKlok/compare/v0.5.2...v0.6.0
 [0.5.2]: https://github.com/404-developer-AI/TikKlok/compare/v0.5.1...v0.5.2
-[0.5.1]: https://github.com/404-developer-AI/TikKlok/compare/v0.5.0...v0.5.1

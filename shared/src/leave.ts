@@ -5,6 +5,7 @@
  * request that needs approval. See docs/ARCHITECTURE.md ("Leave").
  */
 import type { CounterTypeKey, CounterUnit } from "./employees.js";
+import { blockMinutes, hhmmOf, minutesOf, type TimeBlock } from "./planning.js";
 
 /** Counters an employee can request leave on. Sickness, work accidents and unauthorized absence are entered by HR on the day. */
 export const REQUESTABLE_COUNTERS = [
@@ -36,6 +37,53 @@ export const LEAVE_LIMITS = {
 /** A whole day or half a day of the planned hours, or a number of hours (half day and hours only for one date). */
 export type LeavePortion = "full" | "half" | "hours";
 
+/** Which half of the day a half-day request takes. */
+export type HalfDayPart = "am" | "pm";
+
+/** A time span on one day, "HH:MM". */
+export interface TimeSpan {
+  start: string;
+  end: string;
+}
+
+/**
+ * The planned blocks of one half of a day: the blocks before (am) or after
+ * (pm) the longest planned break. A day with one block is split in the middle.
+ */
+export function halfDayBlocks(blocks: readonly TimeBlock[], part: HalfDayPart): TimeBlock[] {
+  const sorted = [...blocks].sort((a, b) => minutesOf(a.start) - minutesOf(b.start));
+  if (!sorted.length) return [];
+  if (sorted.length === 1) {
+    const b = sorted[0]!;
+    const mid = hhmmOf(Math.round((minutesOf(b.start) + minutesOf(b.end)) / 2));
+    return [part === "am" ? { start: b.start, end: mid } : { start: mid, end: b.end }];
+  }
+  let split = 0;
+  let longest = -1;
+  for (let i = 0; i < sorted.length - 1; i++) {
+    const gap = minutesOf(sorted[i + 1]!.start) - minutesOf(sorted[i]!.end);
+    if (gap > longest) {
+      longest = gap;
+      split = i;
+    }
+  }
+  return part === "am" ? sorted.slice(0, split + 1) : sorted.slice(split + 1);
+}
+
+/** Planned minutes inside a time span (breaks between blocks do not count). */
+export function overlapMinutes(blocks: readonly TimeBlock[], span: TimeSpan): number {
+  const s = minutesOf(span.start);
+  const e = minutesOf(span.end);
+  return blocks.reduce((sum, b) => sum + Math.max(0, Math.min(e, minutesOf(b.end)) - Math.max(s, minutesOf(b.start))), 0);
+}
+
+/** First start to last end of a list of blocks, or null when there are none. */
+export function spanOf(blocks: readonly TimeBlock[]): TimeSpan | null {
+  if (!blocks.length || blockMinutes(blocks) <= 0) return null;
+  const sorted = [...blocks].sort((a, b) => minutesOf(a.start) - minutesOf(b.start));
+  return { start: sorted[0]!.start, end: sorted.reduce((m, b) => (minutesOf(b.end) > minutesOf(m) ? b.end : m), sorted[0]!.end) };
+}
+
 export type LeaveRequestKind = "take" | "cancel";
 
 export type LeaveRequestStatus = "pending" | "approved" | "refused" | "withdrawn" | "cancelled";
@@ -61,6 +109,11 @@ export interface LeaveRequestDto {
   from: string;
   to: string;
   portion: LeavePortion;
+  /** Half day: morning or afternoon (null for requests from before 0.7). */
+  halfPart: HalfDayPart | null;
+  /** Hours: the times asked for (null for requests from before 0.7). */
+  startTime: string | null;
+  endTime: string | null;
   days: LeaveDayAmount[];
   /** In the counter's unit (hours or days). */
   amount: number;
@@ -83,6 +136,8 @@ export interface LeavePreviewDto {
   unit: CounterUnit;
   /** Remaining minus everything still pending minus this request. */
   remainingAfter: number;
+  /** For a half day or hours: the time it covers on that date. */
+  span: TimeSpan | null;
 }
 
 /** A leave line on a day of the timesheet. */

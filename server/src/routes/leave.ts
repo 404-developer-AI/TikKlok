@@ -9,6 +9,7 @@ import {
   LEAVE_LIMITS,
   dayFraction,
   isRequestableCounter,
+  isTimeOfDay,
   leaveAmount,
   type CounterDto,
   type CounterTypeKey,
@@ -33,11 +34,24 @@ import { tr } from "../lib/messages.js";
 import { getSetting, setSetting } from "../lib/settings.js";
 import { approvers, notifyDecision, notifyNewRequest, sendTestMail } from "../leave/mail.js";
 import { queueLeaveSync } from "../calendar/sync.js";
-import { assertDaysOpen, assertRoom, countersFor, lockEmployeeLeave, plannedMinutes, requestDays, unitOf } from "../leave/model.js";
+import {
+  assertDaysOpen,
+  assertRoom,
+  countersFor,
+  leaveSpanOn,
+  lockEmployeeLeave,
+  partOfRequest,
+  plannedBlocks,
+  plannedMinutes,
+  requestDays,
+  unitOf,
+  type PartOfDay,
+} from "../leave/model.js";
 
 type RequestRow = typeof schema.leaveRequests.$inferSelect;
 
 const IsoDate = z.iso.date("dateInvalid");
+const TimeOfDay = z.string().refine(isTimeOfDay, "timeInvalid");
 const Minutes = z.number().int().min(1, "leaveMinutesRange").max(LEAVE_LIMITS.minutesPerDayMax, "leaveMinutesRange");
 const CounterKey = z.enum(COUNTER_TYPES.map((c) => c.key) as [CounterTypeKey, ...CounterTypeKey[]], "counterUnknown");
 
@@ -46,10 +60,26 @@ const RequestBody = z.object({
   from: IsoDate,
   to: IsoDate,
   portion: z.enum(["full", "half", "hours"], "pickFromList"),
-  /** Only for `hours`. */
-  minutes: Minutes.nullable().optional(),
+  /** Only for `half`: morning or afternoon. */
+  halfPart: z.enum(["am", "pm"], "pickFromList").nullable().optional(),
+  /** Only for `hours`: "HH:MM". */
+  startTime: TimeOfDay.nullable().optional(),
+  endTime: TimeOfDay.nullable().optional(),
   comment: z.string().trim().max(LEAVE_LIMITS.commentLength).default(""),
 });
+
+type Body = z.infer<typeof RequestBody>;
+
+/** The half or the times of a new request; checks that the one its portion needs is there. */
+function partOf(body: Body): PartOfDay & { halfPart: "am" | "pm" | null; startTime: string | null; endTime: string | null } {
+  if (body.portion === "half" && !body.halfPart) throw badRequest("leaveHalfPartRequired");
+  if (body.portion === "hours" && !(body.startTime && body.endTime)) throw badRequest("leaveTimesRequired");
+  return {
+    halfPart: body.portion === "half" ? body.halfPart! : null,
+    startTime: body.portion === "hours" ? body.startTime! : null,
+    endTime: body.portion === "hours" ? body.endTime! : null,
+  };
+}
 
 const CommentBody = z.object({ comment: z.string().trim().max(LEAVE_LIMITS.commentLength).default("") });
 const NoteBody = z.object({ note: z.string().trim().max(LEAVE_LIMITS.commentLength).default("") });
@@ -93,10 +123,7 @@ async function employeePerson(employeeId: string) {
   return e;
 }
 
-/** Hours portion: the minutes that were asked for (stored on the single date). */
-function minutesOfRequest(r: RequestRow): number | null {
-  return r.portion === "hours" ? ((r.days as LeaveDayAmount[])[0]?.minutes ?? null) : null;
-}
+
 
 async function toDtos(rows: RequestRow[]): Promise<LeaveRequestDto[]> {
   if (!rows.length) return [];
@@ -151,6 +178,9 @@ async function toDtos(rows: RequestRow[]): Promise<LeaveRequestDto[]> {
         from: r.fromDate,
         to: r.toDate,
         portion: r.portion as LeavePortion,
+        halfPart: r.halfPart as "am" | "pm" | null,
+        startTime: r.startTime,
+        endTime: r.endTime,
         days,
         amount: leaveAmount(days, unit),
         comment: r.comment,
@@ -172,12 +202,16 @@ async function loadRequest(id: string): Promise<RequestRow> {
   return r;
 }
 
-const auditView = (r: Pick<RequestRow, "kind" | "counterType" | "fromDate" | "toDate" | "portion" | "days" | "status">) => ({
+const auditView = (
+  r: Pick<RequestRow, "kind" | "counterType" | "fromDate" | "toDate" | "portion" | "halfPart" | "startTime" | "endTime" | "days" | "status">,
+) => ({
   kind: r.kind,
   counter: r.counterType,
   from: r.fromDate,
   to: r.toDate,
   portion: r.portion,
+  halfPart: r.halfPart ?? undefined,
+  times: r.startTime ? `${r.startTime}-${r.endTime}` : undefined,
   amount: leaveAmount(r.days as LeaveDayAmount[], unitOf(r.counterType)),
   status: r.status,
 });
@@ -209,18 +243,21 @@ export const leaveRoutes: FastifyPluginAsync = async (app) => {
     await assertPermission(req.user!.id, "leave.request");
     const body = RequestBody.parse(req.body);
     const employeeId = await ownEmployee(req);
-    const days = await requestDays(employeeId, body.from, body.to, body.portion, body.minutes ?? null);
+    const part = partOf(body);
+    const days = await requestDays(employeeId, body.from, body.to, body.portion, part);
     const unit = unitOf(body.counterType);
     const amount = leaveAmount(days, unit);
     const c = (await countersFor(employeeId, Number(body.from.slice(0, 4)))).find((x) => x.type === body.counterType)!;
-    return { days, amount, unit, remainingAfter: Math.round((c.remaining - c.requested - amount) * 100) / 100 };
+    const span = body.portion === "full" ? null : leaveSpanOn((await plannedBlocks(employeeId, body.from, body.from)).get(body.from) ?? [], body.portion, part);
+    return { days, amount, unit, remainingAfter: Math.round((c.remaining - c.requested - amount) * 100) / 100, span };
   });
 
   app.post("/api/leave/requests", { preHandler: requirePermission("leave.request") }, async (req) => {
     await assertPermission(req.user!.id, "leave.request");
     const body = RequestBody.parse(req.body);
     const employeeId = await ownEmployee(req);
-    const days = await requestDays(employeeId, body.from, body.to, body.portion, body.minutes ?? null);
+    const part = partOf(body);
+    const days = await requestDays(employeeId, body.from, body.to, body.portion, part);
     const row = await db.transaction(async (tx) => {
       await lockEmployeeLeave(tx, employeeId);
       await assertDaysOpen(tx, employeeId, days.map((d) => d.date));
@@ -234,6 +271,9 @@ export const leaveRoutes: FastifyPluginAsync = async (app) => {
           fromDate: body.from,
           toDate: body.to,
           portion: body.portion,
+          halfPart: part.halfPart,
+          startTime: part.startTime,
+          endTime: part.endTime,
           days,
           comment: body.comment,
           createdBy: req.user!.id,
@@ -291,6 +331,9 @@ export const leaveRoutes: FastifyPluginAsync = async (app) => {
           fromDate: original.fromDate,
           toDate: original.toDate,
           portion: original.portion,
+          halfPart: original.halfPart,
+          startTime: original.startTime,
+          endTime: original.endTime,
           days: original.days,
           comment,
           createdBy: req.user!.id,
@@ -351,7 +394,7 @@ export const leaveRoutes: FastifyPluginAsync = async (app) => {
 
       if (approved && r.kind === "take") {
         // The planning may have changed since the request: take what it says now.
-        days = await requestDays(r.employeeId, r.fromDate, r.toDate, r.portion as LeavePortion, minutesOfRequest(r));
+        days = await requestDays(r.employeeId, r.fromDate, r.toDate, r.portion as LeavePortion, partOfRequest(r));
         await assertDaysOpen(tx, r.employeeId, days.map((d) => d.date));
         await assertRoom(tx, r.employeeId, days, r.id);
         await tx.insert(schema.leaveDays).values(

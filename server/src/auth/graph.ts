@@ -109,13 +109,20 @@ export interface GraphCalendar {
   canEdit: boolean;
 }
 
-/** An all-day event; no categories, so Outlook shows it in its default color. */
+/**
+ * An event in Belgian time: from `start` to `end` on one day, or all day from
+ * `from` to `to` when there are no times. No categories, so Outlook shows it
+ * in its default color.
+ */
 export interface CalendarEvent {
   subject: string;
   /** First day, "YYYY-MM-DD". */
   from: string;
   /** Last day, "YYYY-MM-DD" (inclusive). */
   to: string;
+  /** "HH:MM" on `from`; both or neither. */
+  start?: string | null;
+  end?: string | null;
   showAs: "tentative" | "oof";
 }
 
@@ -126,12 +133,13 @@ function nextDay(date: string): string {
 }
 
 function eventBody(e: CalendarEvent) {
+  const timed = Boolean(e.start && e.end);
   return {
     subject: e.subject,
     body: { contentType: "Text", content: "" },
-    isAllDay: true,
-    start: { dateTime: `${e.from}T00:00:00`, timeZone: "Europe/Brussels" },
-    end: { dateTime: `${nextDay(e.to)}T00:00:00`, timeZone: "Europe/Brussels" },
+    isAllDay: !timed,
+    start: { dateTime: timed ? `${e.from}T${e.start}:00` : `${e.from}T00:00:00`, timeZone: "Europe/Brussels" },
+    end: { dateTime: timed ? `${e.from}T${e.end}:00` : `${nextDay(e.to)}T00:00:00`, timeZone: "Europe/Brussels" },
     showAs: e.showAs,
     isReminderOn: false,
     categories: [],

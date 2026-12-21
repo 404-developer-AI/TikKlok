@@ -410,7 +410,12 @@ day, counter usage), `server/src/leave/mail.ts`, `server/src/routes/leave.ts`,
   a counter for a period (`from`–`to`, within one calendar year, at most 92
   days). *Whole days* take the planned minutes of every planned working day;
   weekends, public holidays and days without planning are skipped. *Half day*
-  and *Hours* are for one date only. Sickness, work accident and unauthorized
+  and *Hours* are for one date only. A half day (`half_part` `am`/`pm`) takes
+  the planned blocks before or after the longest break of that day
+  (`halfDayBlocks`; one block is split in the middle) and counts 0.5 day.
+  Hours (`start_time`–`end_time`) take only the planned minutes inside that
+  span (`overlapMinutes`), so a break in between does not count. Requests
+  from before 0.7 have neither and keep their old minutes. Sickness, work accident and unauthorized
   absence cannot be requested (`REQUESTABLE_COUNTERS`); HR enters them on the
   day. Dates in the past and the future are allowed.
 - **Room on a day**: approved leave + pending requests + the new request may not
@@ -458,11 +463,15 @@ day, counter usage), `server/src/leave/mail.ts`, `server/src/routes/leave.ts`,
   `Calendars.ReadWrite`): `employees.calendar` links one calendar of the
   employee's mailbox (Entra object id, else e-mail) under *Employees → the
   employee → Calendar*; the dropdown only offers calendars TikKlok may write
-  to. Every leave request (`take`) gets one all-day event, tracked in
-  `calendar_events` (`leave_request_id` unique): pending → "Reserved: leave
-  requested" (tentative), approved → "Leave / counter" (out of office),
-  refused, withdrawn or cancelled → deleted; half days and hours get a
-  suffix. Titles follow the employee's language. No categories, so Outlook
+  to. Every leave request (`take`) gets one event per working day, tracked in
+  `calendar_events` (unique on `leave_request_id` + `leave_date`, with the
+  times), at the planned time it covers (`leaveSpanOn` in leave/model.ts):
+  a whole day from the first planned start to the last planned end, a half
+  day its morning or afternoon blocks, hours the times asked for. Pending →
+  "Reserved: leave requested" (tentative), approved → "Leave / counter" (out
+  of office), refused, withdrawn or cancelled → deleted. Without times (no
+  planning, or requests from before 0.7) the event is all day with a
+  half-day or hours suffix; all-day events from 0.6 are replaced. Titles follow the employee's language. No categories, so Outlook
   shows the default color. Sync runs after the change is saved and never
   makes it fail; the last failure is kept as a message key in `error`, shown
   on the employee's Calendar section, and a job retries every 10 minutes

@@ -9,7 +9,13 @@ import {
   blockMinutes,
   dayFraction,
   formatMinutes,
+  halfDayBlocks,
   leaveAmount,
+  overlapMinutes,
+  spanOf,
+  type HalfDayPart,
+  type TimeBlock,
+  type TimeSpan,
   type CounterDto,
   type CounterTypeKey,
   type DayLeaveDto,
@@ -43,15 +49,61 @@ export function spanDays(from: string, to: string): number {
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) + 1;
 }
 
-/** Planned minutes per date of an employee (0 on a public holiday or a day off). */
-export async function plannedMinutes(employeeId: string, from: string, to: string): Promise<Map<string, number>> {
+/** Planned blocks per date of an employee (none on a public holiday or a day off). */
+export async function plannedBlocks(employeeId: string, from: string, to: string): Promise<Map<string, TimeBlock[]>> {
   const years = [...new Set([Number(from.slice(0, 4)), Number(to.slice(0, 4))])];
   const [assignments, holidays] = await Promise.all([loadAssignments([employeeId], from, to), loadHolidays([employeeId], years)]);
   const list = assignments.get(employeeId) ?? [];
   const hol = holidays.get(employeeId);
-  const out = new Map<string, number>();
-  for (const date of eachDate(from, to)) out.set(date, hol?.has(date) ? 0 : blockMinutes(blocksFor(list, date)));
+  const out = new Map<string, TimeBlock[]>();
+  for (const date of eachDate(from, to)) out.set(date, hol?.has(date) ? [] : blocksFor(list, date));
   return out;
+}
+
+/** Planned minutes per date of an employee (0 on a public holiday or a day off). */
+export async function plannedMinutes(employeeId: string, from: string, to: string): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  for (const [date, blocks] of await plannedBlocks(employeeId, from, to)) out.set(date, blockMinutes(blocks));
+  return out;
+}
+
+function blocksText(blocks: readonly TimeBlock[]): string {
+  return blocks.map((b) => `${b.start}–${b.end}`).join(", ") || "—";
+}
+
+/** How a part-day request is given: a half (am/pm) or a time span; `minutes` only for old hours requests. */
+export interface PartOfDay {
+  halfPart?: HalfDayPart | null;
+  startTime?: string | null;
+  endTime?: string | null;
+  minutes?: number | null;
+}
+
+/** The half or times of a stored request; old hours requests only have their minutes. */
+export function partOfRequest(r: {
+  portion: string;
+  halfPart: string | null;
+  startTime: string | null;
+  endTime: string | null;
+  days: unknown;
+}): PartOfDay {
+  return {
+    halfPart: r.halfPart as HalfDayPart | null,
+    startTime: r.startTime,
+    endTime: r.endTime,
+    minutes: r.portion === "hours" && !r.startTime ? ((r.days as LeaveDayAmount[])[0]?.minutes ?? null) : null,
+  };
+}
+
+/**
+ * The time a request covers on one day, for the calendar: the whole planned
+ * day, its morning or afternoon blocks, or the hours asked for. Null when it
+ * cannot be told (no planning, or a request from before 0.7).
+ */
+export function leaveSpanOn(blocks: readonly TimeBlock[], portion: LeavePortion, part: PartOfDay): TimeSpan | null {
+  if (portion === "full") return spanOf(blocks);
+  if (portion === "half") return part.halfPart ? spanOf(halfDayBlocks(blocks, part.halfPart)) : null;
+  return part.startTime && part.endTime ? { start: part.startTime, end: part.endTime } : null;
 }
 
 /**
@@ -64,23 +116,32 @@ export async function requestDays(
   from: string,
   to: string,
   portion: LeavePortion,
-  minutes: number | null,
+  part: PartOfDay,
 ): Promise<LeaveDayAmount[]> {
   if (to < from) throw badRequest("endBeforeStart");
   if (spanDays(from, to) > LEAVE_LIMITS.maxDays) throw badRequest("leaveRangeTooLong", { max: LEAVE_LIMITS.maxDays });
   if (from.slice(0, 4) !== to.slice(0, 4)) throw badRequest("leaveOneYear");
   if (portion !== "full" && from !== to) throw badRequest("leavePortionOneDay");
-  if (portion === "hours" && !minutes) throw badRequest("leaveMinutesRequired");
+  // New requests always carry a half or times (checked on the route); old ones may not.
+  const legacyMinutes = part.minutes ?? null;
+  if (portion === "hours" && !(part.startTime && part.endTime) && !legacyMinutes) throw badRequest("leaveTimesRequired");
+  if (portion === "hours" && part.startTime && part.endTime && part.endTime <= part.startTime) throw badRequest("leaveTimesOrder");
 
-  const planned = await plannedMinutes(employeeId, from, to);
+  const planned = await plannedBlocks(employeeId, from, to);
   const days: LeaveDayAmount[] = [];
-  for (const [date, p] of planned) {
+  for (const [date, blocks] of planned) {
+    const p = blockMinutes(blocks);
     if (p <= 0) continue;
     if (portion === "full") days.push({ date, minutes: p, days: 1 });
-    else if (portion === "half") days.push({ date, minutes: Math.round(p / 2), days: 0.5 });
-    else {
-      if (minutes! > p) throw badRequest("leaveMoreThanPlanned", { date, planned: formatMinutes(p) });
-      days.push({ date, minutes: minutes!, days: dayFraction(minutes!, p) });
+    else if (portion === "half") {
+      // The morning or afternoon blocks of the planning; old requests without a part: half of the day.
+      const minutes = part.halfPart ? blockMinutes(halfDayBlocks(blocks, part.halfPart)) : Math.round(p / 2);
+      days.push({ date, minutes, days: 0.5 });
+    } else {
+      // Only the planned time inside the hours counts (a break in between does not).
+      const minutes = part.startTime && part.endTime ? overlapMinutes(blocks, { start: part.startTime, end: part.endTime }) : legacyMinutes!;
+      if (minutes <= 0 || minutes > p) throw badRequest("leaveTimesOutsidePlanning", { date, planned: blocksText(blocks) });
+      days.push({ date, minutes, days: dayFraction(minutes, p) });
     }
   }
   if (!days.length) throw badRequest("leaveNoWorkingDays");
