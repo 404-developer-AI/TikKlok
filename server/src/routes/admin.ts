@@ -47,7 +47,7 @@ async function rolePermissionMap(roleIds: string[]): Promise<Map<string, { built
 }
 
 /** No escalation: an actor gives only roles whose permissions they hold; only admins give Admin. */
-async function assertCanGiveRoles(actor: Access, roleIds: string[]): Promise<void> {
+export async function assertCanGiveRoles(actor: Access, roleIds: string[]): Promise<void> {
   const map = await rolePermissionMap(roleIds);
   if (map.size !== new Set(roleIds).size) throw badRequest("One of the roles does not exist.");
   for (const role of map.values()) {
@@ -81,8 +81,6 @@ const SettingsBody = z.object({
     clientId: z.string().trim().max(64),
     /** Empty or absent keeps the stored secret. */
     clientSecret: z.string().max(500).optional(),
-    autoProvision: z.boolean(),
-    defaultRoleId: z.uuid().nullable(),
     allowedDomains: z.array(z.string().trim().toLowerCase().min(1).max(100)).max(20),
   }),
 });
@@ -91,12 +89,6 @@ const TestEntraBody = z.object({
   tenantId: z.string().trim(),
   clientId: z.string().trim(),
   clientSecret: z.string().optional(),
-});
-
-const UserCreateBody = z.object({
-  email: z.email().max(200),
-  displayName: z.string().trim().min(1).max(100),
-  roleIds: z.array(z.uuid()).max(50),
 });
 
 const UserPatchBody = z.object({
@@ -122,12 +114,18 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
 
   app.get("/api/admin/settings", { preHandler: requirePermission("settings.manage") }, async (): Promise<AuthSettingsResponse> => {
     const [general, auth] = await Promise.all([getSetting("general"), getSetting("auth")]);
-    const { clientSecretEnc, ...entra } = auth.entra;
+    const e = auth.entra;
     return {
       publicUrl: general.publicUrl,
       organizationName: general.organizationName,
       localLoginEnabled: auth.localLoginEnabled,
-      entra: { ...entra, clientSecretSet: Boolean(clientSecretEnc) },
+      entra: {
+        enabled: e.enabled,
+        tenantId: e.tenantId,
+        clientId: e.clientId,
+        clientSecretSet: Boolean(e.clientSecretEnc),
+        allowedDomains: e.allowedDomains,
+      },
       redirectUri: redirectUriFor(general.publicUrl),
     };
   });
@@ -150,17 +148,6 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
     if (!body.localLoginEnabled && !e.enabled) {
       throw badRequest("Turn on Microsoft sign-in before you turn off password sign-in.");
     }
-    if (e.defaultRoleId) {
-      const access = await getAccess(actor.id);
-      const map = await rolePermissionMap([e.defaultRoleId]);
-      const role = map.get(e.defaultRoleId);
-      if (!role) throw badRequest("The default role does not exist.");
-      if (role.builtInKey === "admin") throw badRequest("New users cannot get the Admin role automatically.");
-      for (const p of role.permissions) {
-        if (!access.permissions.has(p)) throw forbidden("You cannot pick a default role with permissions you do not hold.");
-      }
-    }
-
     const nextGeneral = { publicUrl: body.publicUrl.replace(/\/+$/, ""), organizationName: body.organizationName };
     const nextAuth = {
       localLoginEnabled: body.localLoginEnabled,
@@ -169,8 +156,6 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
         tenantId: e.tenantId,
         clientId: e.clientId,
         clientSecretEnc,
-        autoProvision: e.autoProvision,
-        defaultRoleId: e.defaultRoleId,
         allowedDomains: [...new Set(e.allowedDomains)],
       },
     };
@@ -221,23 +206,6 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
       lastLoginAt: u.lastLoginAt?.toISOString() ?? null,
       roleIds: byUser.get(u.id) ?? [],
     }));
-  });
-
-  app.post("/api/admin/users", { preHandler: requirePermission("users.manage") }, async (req) => {
-    const actor = actorOf(req);
-    await assertPermission(actor.id, "users.manage");
-    const body = UserCreateBody.parse(req.body);
-    await assertCanGiveRoles(await getAccess(actor.id), body.roleIds);
-    const email = body.email.toLowerCase();
-    const [exists] = await db.select({ id: schema.users.id }).from(schema.users).where(sql`lower(${schema.users.email}) = ${email}`);
-    if (exists) throw conflict("A user with this e-mail address already exists.");
-    const id = await db.transaction(async (tx) => {
-      const [u] = await tx.insert(schema.users).values({ email, displayName: body.displayName }).returning({ id: schema.users.id });
-      if (body.roleIds.length) await tx.insert(schema.userRoles).values(body.roleIds.map((roleId) => ({ userId: u!.id, roleId })));
-      return u!.id;
-    });
-    await audit(req, "user.created", { type: "user", id }, { email, displayName: body.displayName, roleIds: body.roleIds });
-    return { id };
   });
 
   app.patch("/api/admin/users/:id", { preHandler: requirePermission("users.manage") }, async (req) => {
@@ -387,8 +355,6 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
     if (role.builtInKey) throw badRequest("Built-in roles cannot be deleted.");
     const old = (await db.select().from(schema.rolePermissions).where(eq(schema.rolePermissions.roleId, id))).map((p) => p.permission);
     await validateRolePermissions(actor.id, [], old.filter(isPermissionKey));
-    const auth = await getSetting("auth");
-    if (auth.entra.defaultRoleId === id) throw conflict("This role is the default role for new users. Pick another default role first.");
     const [inUse] = await db.select({ n: count() }).from(schema.userRoles).where(eq(schema.userRoles.roleId, id));
     if ((inUse?.n ?? 0) > 0) throw conflict("Remove this role from its users first.");
     await db.delete(schema.roles).where(eq(schema.roles.id, id));

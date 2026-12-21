@@ -2,8 +2,12 @@ import { sql } from "drizzle-orm";
 import {
   bigserial,
   boolean,
+  customType,
+  date,
   index,
+  integer,
   jsonb,
+  numeric,
   pgTable,
   primaryKey,
   text,
@@ -141,4 +145,99 @@ export const auditLog = pgTable(
     ip: text("ip"),
   },
   (t) => [index("audit_log_at_idx").on(t.at)],
+);
+
+// ---------------------------------------------------------------------------
+// Employees
+// ---------------------------------------------------------------------------
+
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "bytea" });
+
+/**
+ * HR data of an employee. Every employee is a user (imported from Entra ID).
+ * Columns ending in `_enc` are encrypted with lib/crypto.ts.
+ */
+export const employees = pgTable("employees", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id")
+    .notNull()
+    .unique()
+    .references(() => users.id, { onDelete: "restrict" }),
+
+  // Personal data
+  firstName: text("first_name").notNull().default(""),
+  lastName: text("last_name").notNull().default(""),
+  mobilePhone: text("mobile_phone").notNull().default(""),
+  privateEmail: text("private_email").notNull().default(""),
+  street: text("street").notNull().default(""),
+  houseNumber: text("house_number").notNull().default(""),
+  postalCode: text("postal_code").notNull().default(""),
+  city: text("city").notNull().default(""),
+  country: text("country").notNull().default(""),
+  emergencyContactName: text("emergency_contact_name").notNull().default(""),
+  emergencyContactPhone: text("emergency_contact_phone").notNull().default(""),
+  internalComment: text("internal_comment").notNull().default(""),
+
+  // Administrative data
+  employeeNumber: text("employee_number").notNull().default(""),
+  employmentType: text("employment_type").notNull().default(""),
+  jobTitle: text("job_title").notNull().default(""),
+  department: text("department").notNull().default(""),
+  startDate: date("start_date"),
+  endDate: date("end_date"),
+  weeklyHours: numeric("weekly_hours", { precision: 5, scale: 2, mode: "number" }),
+  language: text("language").notNull().default(""),
+  nationality: text("nationality").notNull().default(""),
+  gender: text("gender").notNull().default(""),
+  birthDate: date("birth_date"),
+  birthPlace: text("birth_place").notNull().default(""),
+  idCardExpiry: date("id_card_expiry"),
+  maritalStatus: text("marital_status").notNull().default(""),
+  bic: text("bic").notNull().default(""),
+
+  // Sensitive (encrypted)
+  nationalNumberEnc: text("national_number_enc"),
+  idCardNumberEnc: text("id_card_number_enc"),
+  ibanEnc: text("iban_enc"),
+
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+/** Leave and hour balances per employee and period (filled by the leave module later). */
+export const employeeCounters = pgTable(
+  "employee_counters",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    employeeId: uuid("employee_id")
+      .notNull()
+      .references(() => employees.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    unit: text("unit").notNull(),
+    periodStart: date("period_start").notNull(),
+    periodEnd: date("period_end").notNull(),
+    openingBalance: numeric("opening_balance", { precision: 8, scale: 2, mode: "number" }).notNull().default(0),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index("employee_counters_employee_idx").on(t.employeeId)],
+);
+
+/** Documents are stored in the database so they are part of every backup. */
+export const employeeDocuments = pgTable(
+  "employee_documents",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    employeeId: uuid("employee_id")
+      .notNull()
+      .references(() => employees.id, { onDelete: "cascade" }),
+    fileName: text("file_name").notNull(),
+    category: text("category").notNull().default(""),
+    contentType: text("content_type").notNull(),
+    sizeBytes: integer("size_bytes").notNull(),
+    content: bytea("content").notNull(),
+    uploadedBy: uuid("uploaded_by").references(() => users.id, { onDelete: "set null" }),
+    uploadedAt: timestamp("uploaded_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("employee_documents_employee_idx").on(t.employeeId)],
 );

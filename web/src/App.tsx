@@ -7,6 +7,8 @@ import { Alert, Loading } from "./components/ui";
 import { api, errorMessage } from "./lib/api";
 import { can, useMe } from "./lib/auth";
 import { AuditPage } from "./pages/AuditPage";
+import { EmployeeDetailPage } from "./pages/EmployeeDetailPage";
+import { EmployeesPage } from "./pages/EmployeesPage";
 import { HomePage } from "./pages/HomePage";
 import { LoginPage } from "./pages/LoginPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
@@ -51,6 +53,8 @@ export function App() {
       {user ? (
         <Route element={<Layout me={user} />}>
           <Route index element={<HomePage me={user} />} />
+          <Route path="employees" element={guard("employees.view", <EmployeesPage me={user} />)} />
+          <Route path="employees/:id/*" element={guard("employees.view", <EmployeeDetailPage me={user} />)} />
           <Route path="admin/users" element={guard("users.view", <UsersPage me={user} />)} />
           <Route path="admin/roles" element={guard("roles.manage", <RolesPage />)} />
           <Route path="admin/audit" element={guard("audit.view", <AuditPage />)} />

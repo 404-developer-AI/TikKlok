@@ -69,23 +69,56 @@ async function main(): Promise<void> {
 async function seedDemo(): Promise<void> {
   const password = "demo-password-123";
   const people = [
-    { email: "admin@example.test", displayName: "Alex Admin", role: "admin" },
-    { email: "eva.employer@example.test", displayName: "Eva Employer", role: "employer" },
-    { email: "hanna.hr@example.test", displayName: "Hanna HR", role: "hr" },
-    { email: "milan.employee@example.test", displayName: "Milan Employee", role: "employee" },
-    { email: "sara.employee@example.test", displayName: "Sara Employee", role: "employee" },
+    { email: "admin@example.test", displayName: "Alex Admin", role: "admin", employee: null },
+    {
+      email: "eva.employer@example.test",
+      displayName: "Eva Employer",
+      role: "employer",
+      employee: { firstName: "Eva", lastName: "Employer", jobTitle: "Managing director", department: "Management", employmentType: "self_employed", startDate: "2015-01-01" },
+    },
+    {
+      email: "hanna.hr@example.test",
+      displayName: "Hanna HR",
+      role: "hr",
+      employee: { firstName: "Hanna", lastName: "HR", jobTitle: "HR officer", department: "Human resources", employmentType: "permanent", startDate: "2019-09-01" },
+    },
+    {
+      email: "milan.employee@example.test",
+      displayName: "Milan Employee",
+      role: "employee",
+      employee: { firstName: "Milan", lastName: "Employee", jobTitle: "Technician", department: "Operations", employmentType: "permanent", startDate: "2022-03-14" },
+    },
+    {
+      email: "sara.employee@example.test",
+      displayName: "Sara Employee",
+      role: "employee",
+      employee: { firstName: "Sara", lastName: "Employee", jobTitle: "Support agent", department: "Operations", employmentType: "fixed_term", startDate: "2026-02-01" },
+    },
   ];
   const passwordHash = await hashPassword(password);
+  const year = new Date().getFullYear();
   for (const p of people) {
-    const [existing] = await db.select().from(schema.users).where(eq(schema.users.email, p.email));
-    if (existing) continue;
-    const roleId = await roleIdByBuiltInKey(p.role);
-    const [u] = await db
-      .insert(schema.users)
-      .values({ email: p.email, displayName: p.displayName, passwordHash })
-      .returning({ id: schema.users.id });
-    if (roleId) await db.insert(schema.userRoles).values({ userId: u!.id, roleId });
-    console.log(`  ${p.email}  (${p.role})`);
+    let [u] = await db.select({ id: schema.users.id }).from(schema.users).where(eq(schema.users.email, p.email));
+    if (!u) {
+      const roleId = await roleIdByBuiltInKey(p.role);
+      [u] = await db
+        .insert(schema.users)
+        .values({ email: p.email, displayName: p.displayName, passwordHash })
+        .returning({ id: schema.users.id });
+      if (roleId) await db.insert(schema.userRoles).values({ userId: u!.id, roleId });
+    }
+    const [hasEmployee] = await db.select({ id: schema.employees.id }).from(schema.employees).where(eq(schema.employees.userId, u!.id));
+    if (p.employee && !hasEmployee) {
+      const [e] = await db
+        .insert(schema.employees)
+        .values({ userId: u!.id, ...p.employee, weeklyHours: 38, language: "nl", country: "Belgium", city: "Example City" })
+        .returning({ id: schema.employees.id });
+      await db.insert(schema.employeeCounters).values([
+        { employeeId: e!.id, name: "Statutory holiday", unit: "days", periodStart: `${year}-01-01`, periodEnd: `${year}-12-31`, openingBalance: 20 },
+        { employeeId: e!.id, name: "Reduction of working time", unit: "hours", periodStart: `${year}-01-01`, periodEnd: `${year}-12-31`, openingBalance: 45.6 },
+      ]);
+    }
+    console.log(`  ${p.email}  (${p.role}${p.employee ? ", employee" : ""})`);
   }
   const general = await getSetting("general");
   if (!general.publicUrl) await setSetting("general", { publicUrl: "http://localhost:5173", organizationName: "Demo Company" }, null);

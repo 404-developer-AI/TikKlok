@@ -1,4 +1,4 @@
-import type { AuthSettingsResponse, RoleDto } from "@tikklok/shared";
+import type { AuthSettingsResponse } from "@tikklok/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent } from "react";
 import { Alert, Field, Loading, PageHeader } from "../components/ui";
@@ -12,7 +12,6 @@ type Form = Omit<AuthSettingsResponse, "redirectUri" | "entra"> & {
 export function SettingsPage() {
   const queryClient = useQueryClient();
   const settings = useQuery({ queryKey: ["settings"], queryFn: () => api.get<AuthSettingsResponse>("/api/admin/settings") });
-  const roles = useQuery({ queryKey: ["roles"], queryFn: () => api.get<RoleDto[]>("/api/admin/roles") });
   const [form, setForm] = useState<Form | null>(null);
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const [test, setTest] = useState<{ ok: boolean; message: string } | null>(null);
@@ -117,6 +116,8 @@ export function SettingsPage() {
           In the Entra admin center, register an app (single tenant, platform <b>Web</b>) with this redirect URI, and create a
           client secret:
           <pre className="code" style={{ margin: "8px 0 0" }}>{redirectUri}</pre>
+          To import employees, also add the Microsoft Graph <b>application</b> permission <code>User.Read.All</code> and click{" "}
+          <b>Grant admin consent</b>. Only imported people can sign in.
         </Alert>
 
         <div className="grid-2">
@@ -142,26 +143,7 @@ export function SettingsPage() {
         </div>
         {test && <Alert kind={test.ok ? "ok" : "error"}>{test.message}</Alert>}
 
-        <label className="check-row">
-          <input type="checkbox" className="checkbox" checked={form.entra.autoProvision} onChange={(e) => setEntra({ autoProvision: e.target.checked })} />
-          <div>
-            <div>Create users on first sign-in</div>
-            <div className="desc">When off, an administrator adds each user first (matched on e-mail address).</div>
-          </div>
-        </label>
         <div className="grid-2">
-          <Field label="Role for new users" htmlFor="role">
-            <select id="role" className="input" value={form.entra.defaultRoleId ?? ""} onChange={(e) => setEntra({ defaultRoleId: e.target.value || null })}>
-              <option value="">No role</option>
-              {roles.data
-                ?.filter((r) => r.builtInKey !== "admin")
-                .map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.name}
-                  </option>
-                ))}
-            </select>
-          </Field>
           <Field label="Allowed e-mail domains" htmlFor="domains" hint="Optional, comma-separated. Empty allows every account in the tenant.">
             <input id="domains" className="input" value={form.domainsText} onChange={(e) => setForm({ ...form, domainsText: e.target.value })} placeholder="example.com" />
           </Field>

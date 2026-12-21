@@ -28,7 +28,15 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
   return data as T;
 }
 
+async function upload<T>(url: string, form: FormData): Promise<T> {
+  const res = await fetch(url, { method: "POST", credentials: "same-origin", headers: { "X-Requested-With": "tikklok" }, body: form });
+  const data = (await res.json().catch(() => null)) as { error?: string; message?: string } | null;
+  if (!res.ok) throw new ApiError(res.status, data?.error ?? "error", data?.message ?? `Upload failed (${res.status}).`);
+  return data as T;
+}
+
 export const api = {
+  upload,
   get: <T>(url: string) => request<T>("GET", url),
   post: <T>(url: string, body?: unknown) => request<T>("POST", url, body ?? {}),
   put: <T>(url: string, body: unknown) => request<T>("PUT", url, body),

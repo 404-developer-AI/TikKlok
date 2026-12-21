@@ -19,7 +19,10 @@ interface NavItem {
  * Employee functions (time clock, leave) are added here with `bottom: true`
  * so they are one tap away on a phone, for every role.
  */
-const MAIN: NavItem[] = [{ to: "/", label: "Home", icon: "home", bottom: true }];
+const MAIN: NavItem[] = [
+  { to: "/", label: "Home", icon: "home", bottom: true },
+  { to: "/employees", label: "Employees", icon: "badge", permission: "employees.view" },
+];
 
 const ADMIN: NavItem[] = [
   { to: "/admin/users", label: "Users", icon: "group", permission: "users.view" },
@@ -36,7 +39,9 @@ export function Layout({ me }: { me: MeResponse }) {
 
   useEffect(() => setDrawerOpen(false), [location.pathname]);
 
-  const admin = ADMIN.filter((i) => !i.permission || can(me, i.permission));
+  const allowed = (i: NavItem) => !i.permission || can(me, i.permission);
+  const main = MAIN.filter(allowed);
+  const admin = ADMIN.filter(allowed);
 
   async function signOut() {
     await api.post("/api/auth/logout");
@@ -52,8 +57,8 @@ export function Layout({ me }: { me: MeResponse }) {
           <span className="brand-name">{me.organizationName || "TikKlok"}</span>
         </div>
         <nav className="nav" aria-label="Main">
-          {MAIN.map((i) => (
-            <NavLink key={i.to} to={i.to} end>
+          {main.map((i) => (
+            <NavLink key={i.to} to={i.to} end={i.to === "/"}>
               <Icon name={i.icon} />
               {i.label}
             </NavLink>
@@ -90,7 +95,7 @@ export function Layout({ me }: { me: MeResponse }) {
       </main>
 
       <nav className="bottom-nav" aria-label="Quick">
-        {MAIN.filter((i) => i.bottom).map((i) => (
+        {main.filter((i) => i.bottom).map((i) => (
           <NavLink key={i.to} to={i.to} end>
             <Icon name={i.icon} />
             {i.label}

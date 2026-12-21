@@ -61,9 +61,9 @@ origin, and one port to publish on the Sophos.
 │  │  ├─ cli.ts               Maintenance commands (migrate, reset-password, seed-demo, ...)
 │  │  ├─ config.ts            Bootstrap env (DB URL, encryption key, port)
 │  │  ├─ db/schema.ts         Database schema (Drizzle)
-│  │  ├─ auth/                Sessions, passwords, Entra ID, RBAC
+│  │  ├─ auth/                Sessions, passwords, Entra ID, Graph, RBAC
 │  │  ├─ lib/                 Settings, audit, crypto, errors
-│  │  └─ routes/              setup, auth, admin (one file per area)
+│  │  └─ routes/              setup, auth, admin, employees (one file per area)
 │  └─ drizzle/                Generated SQL migrations (committed)
 ├─ web/src/
 │  ├─ App.tsx                 Routes and guards
@@ -86,7 +86,7 @@ Only what is needed to reach the database is in a file:
 | Where | What |
 |---|---|
 | `/etc/tikklok/tikklok.env` (root:tikklok, 0640, written by the installer) | `DATABASE_URL`, `APP_ENCRYPTION_KEY`, `SETUP_TOKEN`, `PORT`, `TRUST_PROXY` |
-| `settings` table, managed in the UI | Public URL, organization name, Entra tenant ID, client ID, client secret (encrypted), auto-provisioning, default role, allowed domains, password sign-in on/off |
+| `settings` table, managed in the UI | Public URL, organization name, Entra tenant ID, client ID, client secret (encrypted), allowed domains, password sign-in on/off |
 
 Secrets in the database are encrypted with AES-256-GCM using
 `APP_ENCRYPTION_KEY`. A database dump alone therefore does not reveal the
@@ -118,10 +118,26 @@ anyone has an account.
 - The callback URL is rebuilt on the configured public URL, because behind the
   Sophos the request arrives as plain HTTP.
 - After validating the ID token, the user is found by (tenant ID, object ID);
-  otherwise a pre-created user with the same e-mail address is linked; otherwise,
-  when auto-provisioning is on, a new user is created with the default role
-  (never Admin). Users from another tenant or a domain outside the allowed list
-  are refused.
+  otherwise an existing user with the same e-mail address and no Entra link is
+  linked. Anyone else is refused (`not_registered`): **only imported people
+  have access**. Users from another tenant or a domain outside the allowed list
+  are refused as well.
+
+### Importing employees (Microsoft Graph)
+
+- The same app registration needs the Graph *application* permission
+  `User.Read.All` with admin consent. TikKlok gets an app-only token with the
+  client-credentials grant (`server/src/auth/graph.ts`) and lists enabled
+  member accounts.
+- On import the server reads each chosen person again from Graph (it never
+  trusts names or addresses from the browser), creates the user linked to
+  (tenant ID, object ID), creates the employee record prefilled from Entra and
+  gives the chosen roles, under the same no-escalation rules as the Users page.
+- Employee data lives in `employees`, `employee_counters` and
+  `employee_documents`. National register number, identity card number and
+  IBAN are encrypted with `lib/crypto.ts`; the audit log only records which
+  of those fields changed. Documents are stored in PostgreSQL (so they are in
+  the backups) and always served as `application/octet-stream` attachments.
 - Once Microsoft sign-in works, the admin can turn off password sign-in. If
   Entra ever breaks: `sudo tikklok enable-local-login` on the server.
 

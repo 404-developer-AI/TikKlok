@@ -25,9 +25,10 @@ Status: ✅ done · 🔨 in progress · ⏳ planned · ❓ to decide
 - ⏳ Groups (UI): members and roles per group (tables exist)
 - ⏳ Scope: an employer or HR user acts on all employees or on the members of their groups
 - ⏳ Effective permissions on the user page, with where each comes from
-- ⏳ Employee profile: personnel number, contract hours, start date
+- ✅ Employees: import from Entra ID (Microsoft Graph), personal and administrative data, encrypted sensitive fields, counters, documents
+- ⏳ Employee self-service: an employee sees (and partly edits) their own data
 - ⏳ Organization settings: time zone (default Europe/Brussels), working week, public holidays
-- ⏳ Optional sync of users and groups from Entra ID (Microsoft Graph)
+- ⏳ Keep imported employees in sync with Entra ID (name, job title, disabled accounts); groups from Entra ID
 
 ## 0.3 — Time clock ⏳ (scope to discuss)
 

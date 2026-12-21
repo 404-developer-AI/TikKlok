@@ -18,10 +18,6 @@ export interface AuthSettings {
     tenantId: string;
     clientId: string;
     clientSecretEnc: string | null;
-    /** Create a user on first Entra sign-in. When off, an admin adds users first. */
-    autoProvision: boolean;
-    /** Role given to auto-provisioned users (normally the built-in Employee role). */
-    defaultRoleId: string | null;
     /** Optional e-mail domains allowed to sign in (empty = any account in the tenant). */
     allowedDomains: string[];
   };
@@ -36,8 +32,6 @@ export const DEFAULTS = {
       tenantId: "",
       clientId: "",
       clientSecretEnc: null,
-      autoProvision: true,
-      defaultRoleId: null,
       allowedDomains: [],
     },
   } satisfies AuthSettings,

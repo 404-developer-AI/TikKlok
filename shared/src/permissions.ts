@@ -17,6 +17,55 @@ export interface PermissionDef {
 
 export const PERMISSIONS = [
   {
+    key: "employees.view",
+    group: "Employees",
+    label: "View employees",
+    description: "The employee list, personal and administrative data (without sensitive fields) and counters.",
+    requires: [],
+  },
+  {
+    key: "employees.edit",
+    group: "Employees",
+    label: "Edit employees",
+    description: "Change personal and administrative data.",
+    requires: ["employees.view"],
+  },
+  {
+    key: "employees.sensitive",
+    group: "Employees",
+    label: "Sensitive data",
+    description: "See and change national register number, identity card number and bank account.",
+    requires: ["employees.view"],
+  },
+  {
+    key: "employees.import",
+    group: "Employees",
+    label: "Import employees",
+    description: "Import people from Microsoft Entra ID. Imported people get access with the roles you choose.",
+    requires: ["employees.view"],
+  },
+  {
+    key: "employees.counters",
+    group: "Employees",
+    label: "Manage counters",
+    description: "Add and change leave and hour counters of an employee.",
+    requires: ["employees.view"],
+  },
+  {
+    key: "employees.documents.view",
+    group: "Employees",
+    label: "View documents",
+    description: "See and download the documents of an employee.",
+    requires: ["employees.view"],
+  },
+  {
+    key: "employees.documents.manage",
+    group: "Employees",
+    label: "Manage documents",
+    description: "Upload and delete documents of an employee.",
+    requires: ["employees.documents.view"],
+  },
+  {
     key: "users.view",
     group: "Administration",
     label: "View users",
@@ -27,7 +76,7 @@ export const PERMISSIONS = [
     key: "users.manage",
     group: "Administration",
     label: "Manage users",
-    description: "Add users, give them roles and turn their access on or off.",
+    description: "Give users roles and turn their access on or off.",
     requires: ["users.view"],
   },
   {

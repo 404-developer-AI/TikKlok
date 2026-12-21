@@ -9,7 +9,7 @@ import { formatWhen } from "../lib/format";
 export function UsersPage({ me }: { me: MeResponse }) {
   const users = useQuery({ queryKey: ["users"], queryFn: () => api.get<UserDto[]>("/api/admin/users") });
   const roles = useQuery({ queryKey: ["roles"], queryFn: () => api.get<RoleDto[]>("/api/admin/roles") });
-  const [editing, setEditing] = useState<UserDto | "new" | null>(null);
+  const [editing, setEditing] = useState<UserDto | null>(null);
   const [filter, setFilter] = useState("");
   const manage = can(me, "users.manage");
 
@@ -24,15 +24,7 @@ export function UsersPage({ me }: { me: MeResponse }) {
     <>
       <PageHeader
         title="Users"
-        subtitle="People with access. Users from Entra ID appear after their first sign-in, or add them here first."
-        actions={
-          manage && (
-            <button className="btn btn-primary" onClick={() => setEditing("new")}>
-              <Icon name="person_add" />
-              Add user
-            </button>
-          )
-        }
+        subtitle="Access and roles. New people are added by importing them under Employees."
       />
       <div className="card" style={{ padding: 0 }}>
         <div style={{ padding: "14px 16px" }}>
@@ -73,17 +65,16 @@ export function UsersPage({ me }: { me: MeResponse }) {
           </table>
         </div>
       </div>
-      {editing && <UserDialog user={editing === "new" ? null : editing} roles={roles.data ?? []} meId={me.user.id} onClose={() => setEditing(null)} />}
+      {editing && <UserDialog user={editing} roles={roles.data ?? []} meId={me.user.id} onClose={() => setEditing(null)} />}
     </>
   );
 }
 
-function UserDialog({ user, roles, meId, onClose }: { user: UserDto | null; roles: RoleDto[]; meId: string; onClose: () => void }) {
+function UserDialog({ user, roles, meId, onClose }: { user: UserDto; roles: RoleDto[]; meId: string; onClose: () => void }) {
   const queryClient = useQueryClient();
-  const [email, setEmail] = useState(user?.email ?? "");
-  const [displayName, setDisplayName] = useState(user?.displayName ?? "");
-  const [isActive, setIsActive] = useState(user?.isActive ?? true);
-  const [roleIds, setRoleIds] = useState<string[]>(user?.roleIds ?? roles.filter((r) => r.builtInKey === "employee").map((r) => r.id));
+  const [displayName, setDisplayName] = useState(user.displayName);
+  const [isActive, setIsActive] = useState(user.isActive);
+  const [roleIds, setRoleIds] = useState<string[]>(user.roleIds);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -93,11 +84,11 @@ function UserDialog({ user, roles, meId, onClose }: { user: UserDto | null; role
     setBusy(true);
     setError(null);
     try {
-      if (user) await api.patch(`/api/admin/users/${user.id}`, { displayName, isActive, roleIds });
-      else await api.post("/api/admin/users", { email, displayName, roleIds });
+      await api.patch(`/api/admin/users/${user.id}`, { displayName, isActive, roleIds });
       await queryClient.invalidateQueries({ queryKey: ["users"] });
       await queryClient.invalidateQueries({ queryKey: ["roles"] });
       await queryClient.invalidateQueries({ queryKey: ["me"] });
+      await queryClient.invalidateQueries({ queryKey: ["employees"] });
       onClose();
     } catch (err) {
       setError(errorMessage(err));
@@ -108,7 +99,7 @@ function UserDialog({ user, roles, meId, onClose }: { user: UserDto | null; role
 
   return (
     <Dialog
-      title={user ? user.displayName : "Add user"}
+      title={user.displayName}
       onClose={onClose}
       footer={
         <>
@@ -122,15 +113,12 @@ function UserDialog({ user, roles, meId, onClose }: { user: UserDto | null; role
       }
     >
       {error && <Alert kind="error">{error}</Alert>}
-      {!user && (
-        <p className="muted">The user signs in with Microsoft using this e-mail address; the account is linked on first sign-in.</p>
-      )}
       <div className="grid-2">
         <Field label="Name" htmlFor="u-name">
           <input id="u-name" className="input" value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
         </Field>
         <Field label="E-mail" htmlFor="u-email">
-          <input id="u-email" className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} disabled={Boolean(user)} />
+          <input id="u-email" className="input" type="email" value={user.email} disabled />
         </Field>
       </div>
       <div className="overline" style={{ marginBottom: 4 }}>
@@ -147,7 +135,7 @@ function UserDialog({ user, roles, meId, onClose }: { user: UserDto | null; role
           </div>
         </label>
       ))}
-      {user && user.id !== meId && (
+      {user.id !== meId && (
         <>
           <div className="overline" style={{ margin: "12px 0 4px" }}>
             Access

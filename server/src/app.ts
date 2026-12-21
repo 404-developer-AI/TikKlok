@@ -1,5 +1,6 @@
 import cookie from "@fastify/cookie";
 import helmet from "@fastify/helmet";
+import multipart from "@fastify/multipart";
 import rateLimit from "@fastify/rate-limit";
 import fastifyStatic from "@fastify/static";
 import { sql } from "drizzle-orm";
@@ -14,6 +15,7 @@ import { db } from "./db/index.js";
 import { HttpError } from "./lib/errors.js";
 import { adminRoutes } from "./routes/admin.js";
 import { authRoutes } from "./routes/auth.js";
+import { employeeRoutes } from "./routes/employees.js";
 import { setupRoutes } from "./routes/setup.js";
 
 export const VERSION: string = pkg.version;
@@ -49,6 +51,7 @@ export async function buildApp(): Promise<FastifyInstance> {
     crossOriginEmbedderPolicy: false,
   });
   await app.register(rateLimit, { global: false });
+  await app.register(multipart, { limits: { fileSize: 15 * 1024 * 1024, files: 1, fields: 5 } });
 
   app.addHook("onRequest", async (req) => {
     if (!req.url.startsWith("/api/")) return;
@@ -91,6 +94,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(setupRoutes);
   await app.register(authRoutes);
   await app.register(adminRoutes);
+  await app.register(employeeRoutes);
 
   // The built web app (web/dist). Unknown non-API GET routes fall back to
   // index.html so the client-side router can handle them.

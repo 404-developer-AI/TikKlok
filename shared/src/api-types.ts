@@ -33,8 +33,6 @@ export interface AuthSettingsResponse {
     tenantId: string;
     clientId: string;
     clientSecretSet: boolean;
-    autoProvision: boolean;
-    defaultRoleId: string | null;
     allowedDomains: string[];
   };
   redirectUri: string;

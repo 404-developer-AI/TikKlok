@@ -12,7 +12,7 @@ const ERRORS: Record<string, string> = {
   entra_failed: "Microsoft sign-in did not complete. Try again; if it keeps failing, ask your administrator to check the settings.",
   wrong_tenant: "This Microsoft account belongs to another organization.",
   domain_not_allowed: "This e-mail domain is not allowed to sign in.",
-  not_registered: "Your account is not registered in TikKlok yet. Ask your administrator to add you.",
+  not_registered: "Your account has not been added to TikKlok. Ask HR or your administrator to import you.",
   inactive: "Your account is turned off. Contact your administrator.",
 };
 

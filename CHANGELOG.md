@@ -8,6 +8,25 @@ versions move to [docs/CHANGELOG-ARCHIVE.md](docs/CHANGELOG-ARCHIVE.md).
 
 ## [Unreleased]
 
+### Added
+
+- **Employees** in the main menu: a list of everyone with access, with search. Each employee has a page with *Personal data*, *Administrative data*, *Counters* and *Documents*.
+- Import from Microsoft: pick people from Entra ID (via Microsoft Graph) in a searchable list, choose their roles, and import them. Imported people can sign in and are employees straight away.
+- Sensitive employee data (national register number, identity card number, IBAN) is stored encrypted, shown only with the new permission `employees.sensitive`, and audited without the values.
+- Counters per employee and period (leave in days or hours), with opening balance; requested and approved amounts follow with leave requests.
+- Documents per employee (up to 15 MB each), stored in the database, always downloaded as a file.
+- New permissions: `employees.view`, `employees.edit`, `employees.sensitive`, `employees.import`, `employees.counters`, `employees.documents.view`, `employees.documents.manage`. HR gets all of them; Employer can view employees and their documents.
+- Demo data now includes employee records and counters.
+
+### Changed
+
+- Only imported people can sign in with Microsoft. A Microsoft account that was not imported is refused with a clear message.
+- The Entra app needs the Microsoft Graph application permission `User.Read.All` with admin consent for the import.
+
+### Removed
+
+- *Create users on first sign-in* and *Role for new users* under Settings, and *Add user* on the Users page: people are now added by importing them.
+
 ## [0.1.0] - 2026-12-21
 
 ### Added

@@ -124,7 +124,7 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
       return loginError(reply, "domain_not_allowed");
     }
 
-    // 1. Known Entra account  2. Pre-created user with the same e-mail  3. Auto-provision
+    // 1. Imported Entra account (object id)  2. Existing unlinked user with the same e-mail (e.g. the local admin)
     let [user] = await db
       .select()
       .from(schema.users)
@@ -145,24 +145,11 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
       }
     }
 
-    if (!user && s.autoProvision) {
-      user = await db.transaction(async (tx) => {
-        const [created] = await tx
-          .insert(schema.users)
-          .values({
-            email: identity.email,
-            displayName: identity.displayName || identity.email,
-            entraTenantId: identity.tenantId,
-            entraObjectId: identity.objectId,
-          })
-          .returning();
-        if (s.defaultRoleId) await tx.insert(schema.userRoles).values({ userId: created!.id, roleId: s.defaultRoleId });
-        return created;
-      });
-      await audit(req, "user.provisioned", { type: "user", id: user!.id }, { email: identity.email }, user!.id);
+    // Only people imported from Entra ID (or the local admin with the same e-mail) get in.
+    if (!user) {
+      await audit(req, "auth.login_refused", null, { email: identity.email, reason: "not_imported" }, null);
+      return loginError(reply, "not_registered");
     }
-
-    if (!user) return loginError(reply, "not_registered");
     if (!user.isActive) return loginError(reply, "inactive");
 
     if (identity.displayName && identity.displayName !== user.displayName) {

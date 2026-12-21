@@ -74,10 +74,15 @@ Notes:
       single tenant, platform **Web**, redirect URI as shown on the settings page
       (`https://tikklok.example.com/api/auth/entra/callback`).
    2. *Certificates & secrets → New client secret*. Copy the **value**.
-   3. Copy the *Directory (tenant) ID* and *Application (client) ID*.
-   4. Enter all three, click **Test connection**, choose the role for new users,
-      tick **Turn on Microsoft sign-in**, and save.
-   5. Optional: in Entra, *Enterprise applications → TikKlok → Properties →
+   3. *API permissions → Add a permission → Microsoft Graph → Application
+      permissions → `User.Read.All`*, then **Grant admin consent**. TikKlok
+      needs this to list the people you import.
+   4. Copy the *Directory (tenant) ID* and *Application (client) ID*.
+   5. Enter all three, click **Test connection**, tick **Turn on Microsoft
+      sign-in**, and save.
+   6. Go to **Employees → Import from Microsoft**, pick the people who need
+      TikKlok and their roles. Only imported people can sign in.
+   7. Optional: in Entra, *Enterprise applications → TikKlok → Properties →
       Assignment required* to let only assigned users in.
 4. Sign out and sign in with Microsoft to check. Then turn off password
    sign-in under **Settings** if you want everything through Entra.
