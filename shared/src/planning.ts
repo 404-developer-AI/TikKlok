@@ -130,6 +130,22 @@ export function weekdayOf(isoDate: string): Weekday {
 }
 
 /** The calendar date and time of day of an instant, in ORG_TIME_ZONE. */
+/** The instant of a local date and time ("YYYY-MM-DD", "HH:MM") in the organization's time zone. */
+export function zonedInstant(date: string, time: string): Date {
+  const [y, m, d] = date.split("-").map(Number);
+  const [h, min] = time.split(":").map(Number);
+  const asUtc = Date.UTC(y!, m! - 1, d!, h!, min!);
+  // Correct by the zone's offset at that moment; a second pass handles a DST change in between.
+  let at = asUtc;
+  for (let i = 0; i < 2; i++) {
+    const p = localParts(new Date(at));
+    const [py, pm, pd] = p.date.split("-").map(Number);
+    const [ph, pmin] = p.time.split(":").map(Number);
+    at += asUtc - Date.UTC(py!, pm! - 1, pd!, ph!, pmin!);
+  }
+  return new Date(at);
+}
+
 export function localParts(at: Date): { date: string; time: string } {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: ORG_TIME_ZONE,

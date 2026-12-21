@@ -3,13 +3,16 @@
  * day. The day rules live in `computeDay` (pure, no database).
  */
 import {
+  applyClockRules,
   blockMinutes,
   localParts,
   minutesOf,
   plannedBreakMinutes,
   weekdayOf,
   type BreakSource,
+  type ClockRule,
   type DayIssue,
+  type DayLeaveDto,
   type Holiday,
   type PunchKind,
   type TimeBlock,
@@ -18,11 +21,14 @@ import {
 } from "@tikklok/shared";
 import { and, asc, eq, gte, inArray, lte, or, isNull } from "drizzle-orm";
 import { db, schema } from "../db/index.js";
+import { getSetting } from "../lib/settings.js";
+import { loadDayLeave } from "../leave/model.js";
 
 export interface Punch {
   id: string;
   kind: PunchKind;
   at: Date;
+  auto: boolean;
 }
 
 export interface DayRow {
@@ -33,6 +39,15 @@ export interface DayRow {
   note: string;
   approvedAt: Date | null;
   approvedBy: string | null;
+  calcFrozen: boolean;
+  frozenStart: string | null;
+  frozenEnd: string | null;
+}
+
+/** The clock rules that apply to one employee (see shared/src/clockRules.ts). */
+export interface ClockRuleContext {
+  employeeId: string;
+  rules: readonly ClockRule[];
 }
 
 interface Assignment {
@@ -48,6 +63,9 @@ export interface EmployeeTimeData {
   punchesByDate: Map<string, Punch[]>;
   rows: Map<string, DayRow>;
   approverNames: Map<string, string>;
+  /** Approved leave lines per date. */
+  leave: Map<string, DayLeaveDto[]>;
+  clockRules: ClockRuleContext;
 }
 
 export function todayLocal(): string {
@@ -72,10 +90,11 @@ function coveredPlannedBreak(blocks: readonly TimeBlock[], start: number, end: n
 }
 
 /**
- * One day. Calculation times default to the first clock-in and last clock-out;
- * a stored correction wins. Break: a stored value, else the time between a
+ * One day. Calculation times default to the first clock-in and last clock-out
+ * after the clock rules (frozen on approval); a stored correction wins. Break: a stored value, else the time between a
  * clock-out and the next clock-in, else the planned break when the span
- * covers it (a full day), else none.
+ * covers it (a full day), else none. Approved leave counts next to the
+ * worked time in the difference.
  */
 export function computeDay(
   date: string,
@@ -85,7 +104,10 @@ export function computeDay(
   row: DayRow | undefined,
   today: string,
   approverName: string | null,
+  leave: readonly DayLeaveDto[] = [],
+  clockRules: ClockRuleContext | null = null,
 ): TimeDayDto {
+  const leaveMinutes = leave.reduce((s, l) => s + l.minutes, 0);
   const planned = holiday ? [] : blocks;
   const plannedMinutes = blockMinutes(planned);
   const times = punches.map((p) => ({ ...p, time: localParts(p.at).time }));
@@ -94,6 +116,8 @@ export function computeDay(
   const clockIn = ins[0]?.time ?? null;
   const lastOut = outs[outs.length - 1];
   const clockOut = lastOut && ins[0] && lastOut.at > ins[0].at ? lastOut.time : null;
+  // The automatic clock-out only closes the clock; it is not an end time.
+  const autoOut = Boolean(clockOut && lastOut!.auto);
 
   // Time away between a clock-out and the next clock-in.
   let punchGaps = 0;
@@ -103,8 +127,29 @@ export function computeDay(
     }
   }
 
-  const calcStart = row?.calcStart ?? clockIn;
-  const calcEnd = row?.calcEnd ?? clockOut;
+  // The clock rules turn a clock time into a calculation time. An approved day
+  // keeps the times it was approved with, so changing a rule never moves it.
+  const weekday = weekdayOf(date);
+  const endPunch = autoOut ? null : clockOut;
+  let ruleStart = clockIn;
+  let ruleEnd = endPunch;
+  let startRule: string | null = null;
+  let endRule: string | null = null;
+  if (row?.calcFrozen) {
+    ruleStart = row.frozenStart ?? clockIn;
+    ruleEnd = row.frozenEnd ?? endPunch;
+  } else if (clockRules) {
+    if (clockIn) ({ time: ruleStart, rule: startRule } = applyClockRules(clockRules.rules, "in", clockIn, clockRules.employeeId, weekday));
+    if (endPunch) ({ time: ruleEnd, rule: endRule } = applyClockRules(clockRules.rules, "out", endPunch, clockRules.employeeId, weekday));
+    // A rule may never turn the day inside out.
+    if (ruleStart && ruleEnd && minutesOf(ruleEnd) <= minutesOf(ruleStart)) {
+      ruleStart = clockIn;
+      ruleEnd = endPunch;
+      startRule = endRule = null;
+    }
+  }
+  const calcStart = row?.calcStart ?? ruleStart;
+  const calcEnd = row?.calcEnd ?? ruleEnd;
   const span = calcStart && calcEnd ? minutesOf(calcEnd) - minutesOf(calcStart) : 0;
 
   let breakMinutes = 0;
@@ -125,26 +170,39 @@ export function computeDay(
   const issues: DayIssue[] = [];
   if (outs.length > 0 && ins.length === 0) issues.push("missing_in");
   if (isPast && times.length && times[times.length - 1]!.kind === "in" && !row?.calcEnd) issues.push("missing_out");
-  if (isPast && plannedMinutes > 0 && times.length === 0 && !row?.calcStart) issues.push("no_punches");
+  if (isPast && plannedMinutes > 0 && times.length === 0 && !row?.calcStart && leaveMinutes === 0) issues.push("no_punches");
   if (plannedMinutes === 0 && workedMinutes > 0) issues.push("unplanned");
+  if (autoOut && !row?.calcEnd) issues.push("auto_out");
 
   return {
     date,
     planned: { blocks: planned, minutes: plannedMinutes, breakMinutes: plannedBreakMinutes(planned) },
     holiday,
-    punches: times.map((p) => ({ id: p.id, kind: p.kind, at: p.at.toISOString(), time: p.time })),
+    punches: times.map((p) => ({ id: p.id, kind: p.kind, at: p.at.toISOString(), time: p.time, auto: p.auto })),
     clockIn,
     clockOut,
+    autoOut,
     servicedesk: { loginStart: null, registrationStart: null, registrationEnd: null },
     calcStart,
     calcEnd,
     calcEdited: Boolean(row?.calcStart || row?.calcEnd),
+    ruleStart,
+    ruleEnd,
+    startRule: row?.calcStart ? null : startRule,
+    endRule: row?.calcEnd ? null : endRule,
     breakMinutes,
     breakSource,
     workedMinutes,
+    leave: [...leave],
+    leaveMinutes,
     // Future days, and today until the employee has clocked out, do not count yet,
-    // so a month or a day in progress does not show a shortage.
-    diffMinutes: date > today || (date === today && !(calcEnd && times[times.length - 1]?.kind !== "in")) ? 0 : workedMinutes - plannedMinutes,
+    // so a month or a day in progress does not show a shortage. A day fully on
+    // leave without clock times is over as well.
+    diffMinutes:
+      date > today ||
+      (date === today && !(calcEnd && times[times.length - 1]?.kind !== "in") && !(times.length === 0 && leaveMinutes > 0))
+        ? 0
+        : workedMinutes + leaveMinutes - plannedMinutes,
     note: row?.note ?? "",
     approved: Boolean(row?.approvedAt),
     approvedBy: approverName,
@@ -202,7 +260,7 @@ export async function loadTimeData(employeeIds: string[], from: string, to: stri
   // A day wide margin on both sides; punches are then grouped by their local date.
   const fromInstant = new Date(`${shiftDate(from, -1)}T00:00:00Z`);
   const toInstant = new Date(`${shiftDate(to, 2)}T00:00:00Z`);
-  const [assignments, holidays, punches, rows] = await Promise.all([
+  const [assignments, holidays, punches, rows, leave, ruleSettings] = await Promise.all([
     loadAssignments(employeeIds, from, to),
     loadHolidays(employeeIds, years),
     employeeIds.length
@@ -224,6 +282,8 @@ export async function loadTimeData(employeeIds: string[], from: string, to: stri
           .from(schema.timeDays)
           .where(and(inArray(schema.timeDays.employeeId, employeeIds), gte(schema.timeDays.date, from), lte(schema.timeDays.date, to)))
       : [],
+    loadDayLeave(employeeIds, from, to),
+    getSetting("clockRules"),
   ]);
 
   const approverIds = [...new Set(rows.map((r) => r.approvedBy).filter((x): x is string => Boolean(x)))];
@@ -244,6 +304,8 @@ export async function loadTimeData(employeeIds: string[], from: string, to: stri
       punchesByDate: new Map(),
       rows: new Map(),
       approverNames,
+      leave: leave.get(id) ?? new Map(),
+      clockRules: { employeeId: id, rules: ruleSettings.rules },
     });
   }
   for (const p of punches) {
@@ -251,7 +313,7 @@ export async function loadTimeData(employeeIds: string[], from: string, to: stri
     const date = localParts(p.at).date;
     if (date < from || date > to) continue;
     const list = data.punchesByDate.get(date) ?? [];
-    list.push({ id: p.id, kind: p.kind as PunchKind, at: p.at });
+    list.push({ id: p.id, kind: p.kind as PunchKind, at: p.at, auto: p.auto });
     data.punchesByDate.set(date, list);
   }
   for (const r of rows) out.get(r.employeeId)!.rows.set(r.date, r);
@@ -269,6 +331,8 @@ export function computeDays(data: EmployeeTimeData, dates: string[], today = tod
       row,
       today,
       row?.approvedBy ? (data.approverNames.get(row.approvedBy) ?? null) : null,
+      data.leave.get(date) ?? [],
+      data.clockRules,
     );
   });
 }

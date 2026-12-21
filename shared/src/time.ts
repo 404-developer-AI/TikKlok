@@ -4,6 +4,7 @@
  * by the employee until HR or the employer approves the day.
  * See docs/ARCHITECTURE.md ("Planning and time clock").
  */
+import type { DayLeaveDto } from "./leave.js";
 import type { TimeBlock } from "./planning.js";
 
 export type PunchKind = "in" | "out";
@@ -36,7 +37,9 @@ export type DayIssue =
   /** Planned to work but no punches and no holiday. */
   | "no_punches"
   /** Worked on a day without planning. */
-  | "unplanned";
+  | "unplanned"
+  /** Not clocked out: the clock closed automatically. The real end time is still to fill in. */
+  | "auto_out";
 
 export interface PunchDto {
   id: string;
@@ -45,6 +48,8 @@ export interface PunchDto {
   at: string;
   /** "HH:MM" in the organization's time zone. */
   time: string;
+  /** A clock-out set by the automatic clock-out, not by the employee. */
+  auto: boolean;
 }
 
 export interface TimeDayDto {
@@ -57,16 +62,28 @@ export interface TimeDayDto {
   /** First clock-in and last clock-out of the day, "HH:MM". */
   clockIn: string | null;
   clockOut: string | null;
+  /** The last clock-out was the automatic one. */
+  autoOut: boolean;
   /** Filled later from the servicedesk; always null for now. */
   servicedesk: { loginStart: string | null; registrationStart: string | null; registrationEnd: string | null };
-  /** What counts: defaults to the clock, corrected by the employee or a manager. */
+  /** What counts: the clock after the clock rules, corrected by the employee or a manager. */
   calcStart: string | null;
   calcEnd: string | null;
+  /** Corrected by hand (a manual time wins over the rules). */
   calcEdited: boolean;
+  /** The clock time after the clock rules, without manual corrections. */
+  ruleStart: string | null;
+  ruleEnd: string | null;
+  /** Name of the clock rule that set the calculation start or end, if any. */
+  startRule: string | null;
+  endRule: string | null;
   breakMinutes: number;
   breakSource: BreakSource;
   workedMinutes: number;
-  /** workedMinutes - planned minutes (positive = overtime). */
+  /** Approved leave on this day. */
+  leave: DayLeaveDto[];
+  leaveMinutes: number;
+  /** workedMinutes + leaveMinutes - planned minutes (positive = overtime). */
   diffMinutes: number;
   note: string;
   approved: boolean;
@@ -84,6 +101,7 @@ export interface TimesheetDto {
   totals: {
     plannedMinutes: number;
     workedMinutes: number;
+    leaveMinutes: number;
     diffMinutes: number;
     /** Days with hours or planning. */
     days: number;
@@ -93,6 +111,8 @@ export interface TimesheetDto {
   /** The caller may correct calculation times of open days. */
   canEdit: boolean;
   canApprove: boolean;
+  /** The caller may change the leave lines of open days (HR, employer; never on their own days). */
+  canEditLeave: boolean;
 }
 
 /** One line per employee on the monthly overview. */
@@ -102,6 +122,7 @@ export interface TimesheetSummaryDto {
   department: string;
   plannedMinutes: number;
   workedMinutes: number;
+  leaveMinutes: number;
   diffMinutes: number;
   days: number;
   approvedDays: number;
@@ -116,7 +137,21 @@ export interface ClockStateDto {
   since: string | null;
   /** Today's punches. */
   today: PunchDto[];
+  /** Recent days the clock closed automatically and the end time is still open ("YYYY-MM-DD"). */
+  missedClockOut: string[];
 }
+
+/** Closes clocks that are still open at a fixed time of day. Managed under Planning. */
+export interface TimeClockSettings {
+  autoClockOut: boolean;
+  /** "HH:MM" in the organization's time zone. */
+  autoClockOutTime: string;
+}
+
+export const DEFAULT_TIME_CLOCK: TimeClockSettings = { autoClockOut: true, autoClockOutTime: "22:00" };
+
+/** How far back the clock reminds an employee of a missed clock-out. */
+export const MISSED_CLOCK_OUT_DAYS = 14;
 
 /** Sent back with 409 `break_question` when clocking out on a half day that ran long. */
 export interface BreakQuestion {

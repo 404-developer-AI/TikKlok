@@ -1,0 +1,1 @@
+ALTER TABLE "time_punches" ADD COLUMN "auto" boolean DEFAULT false NOT NULL;

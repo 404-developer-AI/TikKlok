@@ -1,4 +1,13 @@
-import { DEFAULT_IP_BLOCKING, type IpBlockingSettings } from "@tikklok/shared";
+import {
+  DEFAULT_CLOCK_RULES,
+  DEFAULT_IP_BLOCKING,
+  type ClockRulesSettings,
+  DEFAULT_LEAVE_MAIL,
+  DEFAULT_TIME_CLOCK,
+  type IpBlockingSettings,
+  type LeaveMailSettings,
+  type TimeClockSettings,
+} from "@tikklok/shared";
 import { eq } from "drizzle-orm";
 import { db, schema } from "../db/index.js";
 
@@ -37,9 +46,19 @@ export const DEFAULTS = {
     },
   } satisfies AuthSettings,
   ipBlocking: DEFAULT_IP_BLOCKING,
+  timeClock: DEFAULT_TIME_CLOCK,
+  leaveMail: DEFAULT_LEAVE_MAIL,
+  clockRules: DEFAULT_CLOCK_RULES,
 };
 
-type SettingsMap = { general: GeneralSettings; auth: AuthSettings; ipBlocking: IpBlockingSettings };
+type SettingsMap = {
+  general: GeneralSettings;
+  auth: AuthSettings;
+  ipBlocking: IpBlockingSettings;
+  timeClock: TimeClockSettings;
+  leaveMail: LeaveMailSettings;
+  clockRules: ClockRulesSettings;
+};
 type SettingKey = keyof SettingsMap;
 
 export async function getSetting<K extends SettingKey>(key: K): Promise<SettingsMap[K]> {

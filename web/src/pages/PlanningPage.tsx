@@ -14,9 +14,11 @@ import {
   type HolidayTemplateDto,
   type MeResponse,
   type ScheduleTemplateDto,
+  type TimeClockSettings,
   type WeekPlan,
   type Weekday,
 } from "@tikklok/shared";
+import { ClockRulesCard } from "../components/ClockRulesCard";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState, type FormEvent } from "react";
 import { Alert, Dialog, Field, Icon, Loading, PageHeader } from "../components/ui";
@@ -33,6 +35,13 @@ const messages = defineMessages({
     tabSchedules: "Work schedules",
     tabHolidays: "Public holidays",
     tabEmployees: "Employees",
+    tabClock: "Time clock",
+    autoTitle: "Automatic clock-out",
+    autoText: "A clock that is still open at this time closes automatically. The day is marked Not clocked out in Hours and counts no hours until the employee or HR fills in the real end time. Someone who clocks in later than this time is closed at 23:59.",
+    autoOn: "Close open clocks automatically",
+    autoTime: "At",
+    autoSaved: "Saved. Open clocks close at {time}.",
+    autoSavedOff: "Saved. Open clocks stay open.",
     newSchedule: "New work schedule",
     noSchedules: "No work schedules yet. Make one, for example Monday to Friday 08:30–12:30 and 13:00–17:00.",
     perWeek: "{hours} per week",
@@ -88,6 +97,13 @@ const messages = defineMessages({
     tabSchedules: "Werkroosters",
     tabHolidays: "Feestdagen",
     tabEmployees: "Werknemers",
+    tabClock: "Tikklok",
+    autoTitle: "Automatisch uittikken",
+    autoText: "Een klok die op dit uur nog open staat, sluit automatisch. De dag krijgt in Prestaties de markering Niet uitgetikt en telt geen uren tot de werknemer of HR de echte eindtijd invult. Wie later dan dit uur intikt, wordt om 23:59 uitgetikt.",
+    autoOn: "Open klokken automatisch sluiten",
+    autoTime: "Om",
+    autoSaved: "Opgeslagen. Open klokken sluiten om {time}.",
+    autoSavedOff: "Opgeslagen. Open klokken blijven open.",
     newSchedule: "Nieuw werkrooster",
     noSchedules: "Nog geen werkroosters. Maak er een, bijvoorbeeld maandag tot vrijdag 08:30–12:30 en 13:00–17:00.",
     perWeek: "{hours} per week",
@@ -139,7 +155,8 @@ const messages = defineMessages({
   },
 });
 
-type Tab = "schedules" | "holidays" | "employees";
+type Tab = "schedules" | "holidays" | "employees" | "clock";
+const TABS = { schedules: "tabSchedules", holidays: "tabHolidays", employees: "tabEmployees", clock: "tabClock" } as const;
 
 /** Short weekday names in the user's language (1 Jan 2024 was a Monday). */
 function useWeekdayNames(style: "short" | "long" = "short"): Record<Weekday, string> {
@@ -163,16 +180,92 @@ export function PlanningPage({ me }: { me: MeResponse }) {
     <>
       <PageHeader title={t("title")} subtitle={t("subtitle")} />
       <div className="tabs" role="tablist">
-        {(["schedules", "holidays", "employees"] as const).map((k) => (
+        {(Object.keys(TABS) as Tab[]).map((k) => (
           <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "active" : ""} onClick={() => setTab(k)}>
-            {t(k === "schedules" ? "tabSchedules" : k === "holidays" ? "tabHolidays" : "tabEmployees")}
+            {t(TABS[k])}
           </button>
         ))}
       </div>
       {tab === "schedules" && <Schedules canManage={canManage} />}
       {tab === "holidays" && <Holidays canManage={canManage} />}
       {tab === "employees" && <Employees canManage={canManage} />}
+      {tab === "clock" && (
+        <>
+          <ClockSettings canManage={canManage} />
+          <ClockRulesCard canManage={canManage} />
+        </>
+      )}
     </>
+  );
+}
+
+// --- Time clock settings -----------------------------------------------------
+
+function ClockSettings({ canManage }: { canManage: boolean }) {
+  const t = useT(messages);
+  const c = useT(common);
+  const queryClient = useQueryClient();
+  const q = useQuery({ queryKey: ["clock-settings"], queryFn: () => api.get<TimeClockSettings>("/api/planning/clock-settings") });
+  const [draft, setDraft] = useState<TimeClockSettings | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
+
+  if (q.isLoading) return <Loading />;
+  const value = draft ?? q.data;
+  if (!value) return q.error ? <Alert kind="error">{errorMessage(q.error)}</Alert> : null;
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    setInfo(null);
+    try {
+      const saved = await api.put<TimeClockSettings>("/api/planning/clock-settings", value);
+      queryClient.setQueryData(["clock-settings"], saved);
+      setDraft(null);
+      setInfo(saved.autoClockOut ? t("autoSaved", { time: saved.autoClockOutTime }) : t("autoSavedOff"));
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form className="card" style={{ maxWidth: 560 }} onSubmit={save}>
+      <h4>{t("autoTitle")}</h4>
+      <p className="muted">{t("autoText")}</p>
+      {error && <Alert kind="error">{error}</Alert>}
+      {info && <Alert kind="ok">{info}</Alert>}
+      <label className="row" style={{ gap: 8, marginBottom: 12 }}>
+        <input
+          type="checkbox"
+          className="checkbox"
+          checked={value.autoClockOut}
+          disabled={!canManage}
+          onChange={(e) => setDraft({ ...value, autoClockOut: e.target.checked })}
+        />
+        {t("autoOn")}
+      </label>
+      <Field label={t("autoTime")} htmlFor="auto-time">
+        <input
+          id="auto-time"
+          className="input"
+          type="time"
+          style={{ maxWidth: 160 }}
+          value={value.autoClockOutTime}
+          disabled={!canManage || !value.autoClockOut}
+          onChange={(e) => setDraft({ ...value, autoClockOutTime: e.target.value })}
+          required
+        />
+      </Field>
+      {canManage && (
+        <button type="submit" className="btn btn-primary" disabled={busy || !draft}>
+          {busy ? c("saving") : c("save")}
+        </button>
+      )}
+    </form>
   );
 }
 

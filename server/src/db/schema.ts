@@ -425,6 +425,8 @@ export const timePunches = pgTable(
       .references(() => employees.id, { onDelete: "restrict" }),
     at: timestamp("at", { withTimezone: true }).notNull(),
     kind: text("kind").notNull(),
+    /** Set by the automatic clock-out, not by the employee. */
+    auto: boolean("auto").notNull().default(false),
     ip: text("ip"),
     createdAt: createdAt(),
   },
@@ -451,8 +453,84 @@ export const timeDays = pgTable(
     note: text("note").notNull().default(""),
     approvedAt: timestamp("approved_at", { withTimezone: true }),
     approvedBy: uuid("approved_by").references(() => users.id, { onDelete: "set null" }),
+    /**
+     * Set on approval: the calculation start and end as they were then (after
+     * the clock rules), so a later rule change never moves an approved day.
+     * Cleared on reopen. Days approved before clock rules existed have none.
+     */
+    calcFrozen: boolean("calc_frozen").notNull().default(false),
+    frozenStart: text("frozen_start"),
+    frozenEnd: text("frozen_end"),
     updatedAt: updatedAt(),
     updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
   },
   (t) => [primaryKey({ columns: [t.employeeId, t.date] })],
+);
+
+// ---------------------------------------------------------------------------
+// Leave (see docs/ARCHITECTURE.md, "Leave")
+// ---------------------------------------------------------------------------
+
+/**
+ * A leave request, or a request to cancel approved leave (`kind = 'cancel'`,
+ * `cancels_id` = the approved request). Only an approved `take` request puts
+ * rows in `leave_days`. Every status change is one guarded UPDATE.
+ */
+export const leaveRequests = pgTable(
+  "leave_requests",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    employeeId: uuid("employee_id")
+      .notNull()
+      .references(() => employees.id, { onDelete: "restrict" }),
+    kind: text("kind").notNull().default("take"),
+    cancelsId: uuid("cancels_id"),
+    counterType: text("counter_type").notNull(),
+    fromDate: date("from_date").notNull(),
+    toDate: date("to_date").notNull(),
+    portion: text("portion").notNull(),
+    /** `LeaveDayAmount[]`: what the request takes per date, computed from the planning (again at approval). */
+    days: jsonb("days").notNull().default([]),
+    comment: text("comment").notNull().default(""),
+    status: text("status").notNull().default("pending"),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+    decidedBy: uuid("decided_by").references(() => users.id, { onDelete: "set null" }),
+    decisionNote: text("decision_note").notNull().default(""),
+  },
+  (t) => [
+    index("leave_requests_employee_idx").on(t.employeeId, t.fromDate),
+    index("leave_requests_pending_idx").on(t.createdAt).where(sql`${t.status} = 'pending'`),
+    uniqueIndex("leave_requests_one_pending_cancel").on(t.cancelsId).where(sql`${t.kind} = 'cancel' AND ${t.status} = 'pending'`),
+    check("leave_requests_kind", sql`${t.kind} IN ('take', 'cancel')`),
+    check("leave_requests_portion", sql`${t.portion} IN ('full', 'half', 'hours')`),
+    check("leave_requests_status", sql`${t.status} IN ('pending', 'approved', 'refused', 'withdrawn', 'cancelled')`),
+    check("leave_requests_dates", sql`${t.toDate} >= ${t.fromDate}`),
+  ],
+);
+
+/** Approved leave per day: what counts against the counter and on the timesheet. */
+export const leaveDays = pgTable(
+  "leave_days",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    employeeId: uuid("employee_id")
+      .notNull()
+      .references(() => employees.id, { onDelete: "restrict" }),
+    date: date("date").notNull(),
+    counterType: text("counter_type").notNull(),
+    minutes: integer("minutes").notNull(),
+    /** Part of the planned day (for counters kept in days). */
+    days: numeric("days", { precision: 4, scale: 2, mode: "number" }).notNull(),
+    /** null when entered in the day correction. */
+    requestId: uuid("request_id").references(() => leaveRequests.id, { onDelete: "set null" }),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("leave_days_employee_date_idx").on(t.employeeId, t.date),
+    index("leave_days_request_idx").on(t.requestId),
+    check("leave_days_minutes", sql`${t.minutes} > 0 AND ${t.minutes} <= 1440`),
+  ],
 );

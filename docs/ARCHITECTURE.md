@@ -185,7 +185,7 @@ anyone has an account.
   setup ("counts as performance").
 - Every employee has every counter for each calendar year. HR or an admin
   (`employees.counters`) only sets the **start balance** at the beginning of
-  the year; requested, approved and remaining follow from leave requests.
+  the year; requested, approved and remaining follow from leave (see *Leave*).
   `employee_counters` stores one row per employee, counter and year; no row
   means a start balance of 0.
 - The payroll export to keep supporting is the social secretariat's
@@ -347,6 +347,34 @@ a note and the approval. `server/src/time/model.ts` computes a day:
 - Points to check: clock-in or clock-out missing, no clock times on a planned
   day, worked on a day without planning.
 
+**Automatic clock-out** (`server/src/time/autoClockOut.ts`, every minute): a
+clock-in that is not followed by a clock-out gets an automatic clock-out
+(`time_punches.auto`) at the configured time of day (setting `timeClock`,
+default 22:00, managed under *Planning → Time clock* with `planning.manage`).
+A clock-in after that time closes at 23:59 of the same day; a clock-in that is
+followed by another clock-in (the server was down) closes before it. The
+automatic punch only closes the clock: it is not used as calculation end, so
+the day counts no hours and has the point to check `auto_out` until someone
+fills in the real end time. The clock reminds the employee of such days of the
+last 14 days. Each automatic clock-out is audited as `time.auto_clock_out`.
+
+**Clock rules** (`clockRules` setting, Planning → Time clock, `planning.manage`;
+`shared/src/clockRules.ts`, `server/src/routes/clockRules.ts`): an ordered list
+the admin builds, nothing fixed in code. A rule has a kind (clock-in or
+clock-out), a time window (both ends included), optional weekdays, an action
+(fixed time, keep the clock time, round up / down / nearest to a step of 1–60
+minutes) and a scope (everyone, only these employees, everyone except these).
+`computeDay` applies the **first** active matching rule to the first clock-in
+and the last clock-out; no match = the clock time. The *Time clock* line always
+shows the real punch. A manual correction (`calc_start` / `calc_end`) wins; the
+day dialog only stores a value that differs from the rule result, so the rules
+keep applying otherwise. A rule result that would put the end at or before the
+start is ignored for that day. **Approving** a day freezes the rule result
+(`time_days.calc_frozen`, `frozen_start`, `frozen_end`); reopening clears it,
+so changing a rule never moves an approved day. Days approved before the rules
+existed were frozen on their clock times by migration 0009. Rule changes are
+audited as `settings.clock_rules_changed` with before → after.
+
 The servicedesk columns (login time, time registration start/end) are empty
 placeholders until the servicedesk link exists.
 
@@ -355,6 +383,61 @@ month and may correct open days; HR edits anyone's. Approving is for HR and the
 employer only and never for your own hours. *Approve month* approves every past
 day without a point to check. An approved day is locked until it is reopened.
 Every change, approval and reopen is audited with before → after.
+
+### Leave
+
+Code: `shared/src/leave.ts`, `server/src/leave/model.ts` (amounts, room on a
+day, counter usage), `server/src/leave/mail.ts`, `server/src/routes/leave.ts`,
+`web/src/pages/LeavePage.tsx`.
+
+- **Requests** (`leave.request`, Employee role): an employee requests leave on
+  a counter for a period (`from`–`to`, within one calendar year, at most 92
+  days). *Whole days* take the planned minutes of every planned working day;
+  weekends, public holidays and days without planning are skipped. *Half day*
+  and *Hours* are for one date only. Sickness, work accident and unauthorized
+  absence cannot be requested (`REQUESTABLE_COUNTERS`); HR enters them on the
+  day. Dates in the past and the future are allowed.
+- **Room on a day**: approved leave + pending requests + the new request may not
+  exceed the planned minutes of a date (`assertRoom`, under a per-employee
+  advisory lock). Worked time and leave may share a day.
+- **Below zero** is allowed: the form and the approver's list warn
+  (`belowZero`), nothing blocks.
+- **Deciding** (`leave.approve`, Employer and HR): any approver decides, never
+  on their own request. Every status change is one guarded UPDATE on
+  `status = 'pending'` inside a transaction. Approval recomputes the days from
+  the planning as it is then and writes `leave_days` (one row per date).
+- **Cancelling** approved leave is a request of its own (`kind = 'cancel'`,
+  `cancels_id`, at most one pending per approved request); approving it
+  deletes that request's `leave_days` and marks the original `cancelled`. A
+  pending request can be withdrawn without approval.
+- **Day correction** (`leave.edit`, Employer and HR, never on your own days):
+  replaces the leave lines of one day in *Hours*; a line on the same counter
+  keeps its link to the request.
+- Days whose hours are **approved** take no leave changes (request, approval,
+  cancellation or day correction): reopen the day first.
+- **Timesheet**: approved leave counts next to the worked time in the
+  difference, removes the point to check *No clock times*, and shows as a chip.
+- **Recuperation from overtime**: the *earned* amount of the recuperation
+  counter is the difference (worked + leave − planned) of every **approved**
+  day of the year, to the minute, plus and minus, for every employee
+  (`approvedDifferenceHours`). It is derived at read time, never stored, so
+  approving or reopening a day moves the balance by itself. Recuperation taken
+  as leave fills the day (difference 0) and is subtracted as *approved*, so
+  nothing counts twice.
+- **Counters**: *approved* = `leave_days` of the year (minutes / 60, or the
+  `days` column for counters kept in days); *requested* = pending requests;
+  *remaining* = start + earned − approved. The home page shows the counters
+  that are not at 0.
+- **E-mail** (`leaveMail` setting, `settings.manage`): a new request or
+  cancellation is mailed to every active user with `leave.approve` (except the
+  requester), the decision to the employee, in each recipient's language, as
+  plain text. Sent with Graph `sendMail` (application permission `Mail.Send`)
+  from the mailbox the admin sets. Sending runs after the change is saved and
+  never makes it fail; failures are logged and audited as `leave.mail_failed`.
+  The Dutch counter names live in `COUNTER_LABELS_NL` (shared) because the
+  server needs them for these mails.
+- Audit: `leave.requested`, `leave.withdrawn`, `leave.cancel_requested`,
+  `leave.approved`, `leave.refused`, `leave.day_changed`, `leave.mail_test`.
 
 ## Data and time
 

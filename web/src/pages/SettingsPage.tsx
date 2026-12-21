@@ -1,6 +1,7 @@
 import { defineMessages, type AuthSettingsResponse } from "@tikklok/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent } from "react";
+import { LeaveMailSettingsCard } from "../components/LeaveMailSettings";
 import { Alert, Field, Loading, PageHeader } from "../components/ui";
 import { useT } from "../i18n";
 import { common } from "../i18n/common";
@@ -148,6 +149,7 @@ export function SettingsPage() {
   }
 
   return (
+    <>
     <form onSubmit={save}>
       <PageHeader
         title={t("title")}
@@ -243,5 +245,7 @@ export function SettingsPage() {
         </label>
       </div>
     </form>
+    <LeaveMailSettingsCard />
+    </>
   );
 }

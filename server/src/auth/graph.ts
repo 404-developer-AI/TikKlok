@@ -1,8 +1,10 @@
 /**
- * Microsoft Graph (app-only) for reading users from Entra ID.
+ * Microsoft Graph (app-only) for reading users from Entra ID and sending the
+ * leave e-mails.
  *
  * Uses the same app registration as sign-in. It needs the **application**
- * permission `User.Read.All` with admin consent (see docs/DEPLOYMENT.md).
+ * permissions `User.Read.All` and, for leave e-mails, `Mail.Send`, with admin
+ * consent (see docs/DEPLOYMENT.md).
  */
 import * as oidc from "openid-client";
 import { decrypt } from "../lib/crypto.js";
@@ -75,6 +77,27 @@ export async function listUsers(): Promise<GraphUser[]> {
 
 export async function getUser(id: string): Promise<GraphUser> {
   return graphGet<GraphUser>(`${GRAPH}/users/${encodeURIComponent(id)}?$select=${SELECT}`);
+}
+
+/**
+ * Sends a plain-text mail from `from` (a mailbox in the tenant) to one address.
+ * Plain text on purpose: names and comments typed by users never become HTML.
+ */
+export async function sendMail(from: string, to: string, subject: string, text: string): Promise<void> {
+  const res = await fetch(`${GRAPH}/users/${encodeURIComponent(from)}/sendMail`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${await accessToken()}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      message: {
+        subject,
+        body: { contentType: "Text", content: text },
+        toRecipients: [{ emailAddress: { address: to } }],
+      },
+      saveToSentItems: false,
+    }),
+  });
+  if (res.status === 401 || res.status === 403 || res.status === 404) throw new HttpError(502, "graph_forbidden", "mailForbidden");
+  if (!res.ok) throw new HttpError(502, "graph_error", "mailFailed", { status: res.status });
 }
 
 export function emailOf(u: GraphUser): string {

@@ -1,14 +1,19 @@
 import { defineMessages, type MeResponse } from "@tikklok/shared";
 import { Link } from "react-router";
-import { Alert, PageHeader } from "../components/ui";
+import { LeaveCounters, useMyLeave } from "../components/LeaveCounters";
+import { Alert, Icon, PageHeader } from "../components/ui";
+import { useCatalog } from "../i18n/catalog";
+import { leaveMessages, useLeaveAmount } from "../i18n/leave";
 import { useT } from "../i18n";
 import { can } from "../lib/auth";
+import { useFormat } from "../lib/format";
 
 const messages = defineMessages({
   en: {
     welcome: "Welcome, {name}",
-    clockTitle: "Time clock and leave",
-    clockText: "Clocking in and out and requesting leave arrive in a later version. This page will show your status for today and your open requests.",
+    openLeave: "Open leave",
+    requestLeave: "Request leave",
+    openRequests: "Waiting for a decision",
     localAdminBefore: "You are signed in with the local administrator account. Connect Microsoft Entra ID in",
     settings: "Settings",
     localAdminAfter: "so everyone signs in with their work account.",
@@ -18,8 +23,9 @@ const messages = defineMessages({
   },
   nl: {
     welcome: "Welkom, {name}",
-    clockTitle: "Tijdsregistratie en verlof",
-    clockText: "In- en uitklokken en verlof aanvragen komen in een latere versie. Deze pagina toont dan je status van vandaag en je openstaande aanvragen.",
+    openLeave: "Verlof openen",
+    requestLeave: "Verlof aanvragen",
+    openRequests: "Wacht op een beslissing",
     localAdminBefore: "Je bent aangemeld met het lokale beheerdersaccount. Koppel Microsoft Entra ID in",
     settings: "Instellingen",
     localAdminAfter: "zodat iedereen zich aanmeldt met zijn werkaccount.",
@@ -35,10 +41,7 @@ export function HomePage({ me }: { me: MeResponse }) {
   return (
     <>
       <PageHeader title={t("welcome", { name: firstName })} subtitle={me.organizationName} />
-      <div className="card">
-        <h4>{t("clockTitle")}</h4>
-        <p className="muted">{t("clockText")}</p>
-      </div>
+      {can(me, "leave.request") && <LeaveCard />}
       {me.isAdmin && me.user.authMethod === "local" && (
         <Alert kind="info">
           {t("localAdminBefore")} <Link to="/admin/settings">{t("settings")}</Link> {t("localAdminAfter")}
@@ -54,5 +57,42 @@ export function HomePage({ me }: { me: MeResponse }) {
         </div>
       )}
     </>
+  );
+}
+
+/** Your counters (only those with a balance) and the requests still waiting for a decision. */
+function LeaveCard() {
+  const t = useT(messages);
+  const l = useT(leaveMessages);
+  const cat = useCatalog();
+  const f = useFormat();
+  const amount = useLeaveAmount();
+  const q = useMyLeave();
+  if (!q.data?.employeeId) return null;
+  const waiting = q.data.requests.filter((r) => r.status === "pending");
+  return (
+    <div className="card">
+      <div className="card-header">
+        <h4 style={{ margin: 0 }}>{l("countersTitle")}</h4>
+        <Link className="btn btn-secondary" to="/leave">
+          <Icon name="beach_access" />
+          {t("openLeave")}
+        </Link>
+      </div>
+      <LeaveCounters counters={q.data.counters} />
+      {waiting.length > 0 && (
+        <>
+          <h5 style={{ marginTop: 16 }}>{t("openRequests")}</h5>
+          <div className="chips">
+            {waiting.map((r) => (
+              <span key={r.id} className="chip chip-warning">
+                {r.kind === "cancel" ? `${l("kindCancel")}: ` : ""}
+                {cat.counter(r.counterType, r.counterType)} · {r.from === r.to ? f.date(r.from) : `${f.date(r.from)} – ${f.date(r.to)}`} · {amount(r.amount, r.unit)}
+              </span>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
   );
 }

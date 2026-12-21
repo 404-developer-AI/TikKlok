@@ -28,6 +28,7 @@ interface NavItem {
 const MAIN: NavItem[] = [
   { to: "/", label: "home", icon: "home", bottom: true },
   { to: "/time", label: "time", icon: "schedule", permission: ["time.clock", "time.view"], bottom: true },
+  { to: "/leave", label: "leave", icon: "beach_access", permission: ["leave.request", "leave.view"], bottom: true },
   { to: "/employees", label: "employees", icon: "badge", permission: "employees.view" },
   { to: "/planning", label: "planning", icon: "calendar_month", permission: "planning.view" },
 ];
@@ -60,6 +61,13 @@ export function Layout({ me }: { me: MeResponse }) {
     enabled: can(me, "security.view"),
     refetchInterval: 60_000,
   }).data?.count ?? 0;
+  // Leave requests of others waiting for a decision.
+  const leaveCount = useQuery({
+    queryKey: ["leave", "pending-count"],
+    queryFn: () => api.get<{ count: number }>("/api/leave/pending-count"),
+    enabled: can(me, "leave.approve"),
+    refetchInterval: 60_000,
+  }).data?.count ?? 0;
 
   async function signOut() {
     try {
@@ -89,6 +97,11 @@ export function Layout({ me }: { me: MeResponse }) {
             <NavLink key={i.to} to={i.to} end={i.to === "/"}>
               <Icon name={i.icon} />
               {t(i.label)}
+              {i.label === "leave" && leaveCount > 0 && (
+                <span className="nav-count" title={t("leaveOpen", { n: leaveCount })} aria-label={t("leaveOpen", { n: leaveCount })}>
+                  {leaveCount}
+                </span>
+              )}
             </NavLink>
           ))}
           {admin.length > 0 && (

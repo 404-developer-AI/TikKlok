@@ -13,6 +13,7 @@ import { EmployeeDetailPage } from "./pages/EmployeeDetailPage";
 import { EmployeesPage } from "./pages/EmployeesPage";
 import { EquipmentTypesPage } from "./pages/EquipmentTypesPage";
 import { HomePage } from "./pages/HomePage";
+import { LeavePage } from "./pages/LeavePage";
 import { LoginPage } from "./pages/LoginPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { PlanningPage } from "./pages/PlanningPage";
@@ -75,6 +76,7 @@ function AppRoutes() {
           <Route path="employees/:id/*" element={guard("employees.view", <EmployeeDetailPage me={user} />)} />
           <Route path="time" element={can(user, "time.view") || can(user, "time.clock") ? <TimePage me={user} /> : <NotFoundPage />} />
           <Route path="time/:employeeId" element={<TimesheetPage me={user} />} />
+          <Route path="leave" element={can(user, "leave.request") || can(user, "leave.view") ? <LeavePage me={user} /> : <NotFoundPage />} />
           <Route path="planning" element={guard("planning.view", <PlanningPage me={user} />)} />
           <Route path="admin/users" element={guard("users.view", <UsersPage me={user} />)} />
           <Route path="admin/roles" element={guard("roles.manage", <RolesPage />)} />

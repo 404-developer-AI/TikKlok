@@ -85,7 +85,7 @@ const messages = defineMessages({
     // Counters
     countersIntro: "Leave balances for the calendar year.",
     countersSetStart: "Set the start balance at the beginning of the year.",
-    countersLater: "Requested and approved amounts fill in once leave requests exist.",
+    countersLater: "Requested and approved amounts come from leave requests and the leave entered on days in Hours.",
     previousYear: "Previous year",
     nextYear: "Next year",
     counter: "Counter",
@@ -93,7 +93,7 @@ const messages = defineMessages({
     start: "Start",
     requested: "Requested",
     earned: "Added",
-    earnedTitle: "Public holidays on a day off (weekend or no planning), from the linked holiday template.",
+    earnedTitle: "Paid public holiday: public holidays on a day off (weekend or no planning). Recuperation: the difference of approved days in Hours (overtime adds, short time takes away).",
     approved: "Approved",
     remaining: "Remaining",
     unit: "Unit",
@@ -179,7 +179,7 @@ const messages = defineMessages({
     ibanInvalid: "Dit IBAN-nummer is niet geldig.",
     countersIntro: "Verlofsaldo's voor het kalenderjaar.",
     countersSetStart: "Vul het startsaldo in aan het begin van het jaar.",
-    countersLater: "Aangevraagde en goedgekeurde hoeveelheden komen er zodra er verlofaanvragen zijn.",
+    countersLater: "Aangevraagde en goedgekeurde hoeveelheden komen uit de verlofaanvragen en het verlof dat op dagen in Prestaties staat.",
     previousYear: "Vorig jaar",
     nextYear: "Volgend jaar",
     counter: "Teller",
@@ -187,7 +187,7 @@ const messages = defineMessages({
     start: "Start",
     requested: "Aangevraagd",
     earned: "Bijgekomen",
-    earnedTitle: "Feestdagen op een vrije dag (weekend of niet gepland), uit de gekoppelde feestdagentemplate.",
+    earnedTitle: "Betaalde feestdag: feestdagen op een vrije dag (weekend of niet gepland). Recuperatie: het verschil van goedgekeurde dagen in Prestaties (overuren erbij, minuren eraf).",
     approved: "Goedgekeurd",
     remaining: "Resterend",
     unit: "Eenheid",
@@ -661,7 +661,7 @@ function CountersSection({ employeeId, canManage }: { employeeId: string; canMan
                     )}
                   </td>
                   <td className="num">{fmt(x.openingBalance)}</td>
-                  <td className="num hide-mobile">{x.earned ? `+${fmt(x.earned)}` : fmt(0)}</td>
+                  <td className="num hide-mobile">{x.earned > 0 ? `+${fmt(x.earned)}` : fmt(x.earned)}</td>
                   <td className="num hide-mobile">{fmt(x.requested)}</td>
                   <td className="num hide-mobile">{fmt(x.approved)}</td>
                   <td className="num">

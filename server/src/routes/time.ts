@@ -3,6 +3,7 @@
  * calculated start, end and break of open days; HR or the employer approves.
  */
 import {
+  MISSED_CLOCK_OUT_DAYS,
   BREAK_QUESTION_MARGIN_MINUTES,
   TIME_LIMITS,
   blockMinutes,
@@ -16,7 +17,7 @@ import {
   type TimesheetDto,
   type TimesheetSummaryDto,
 } from "@tikklok/shared";
-import { and, asc, desc, eq, inArray, isNotNull } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, or } from "drizzle-orm";
 import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { assertPermission, getAccess, requireAuth, requirePermission } from "../auth/rbac.js";
@@ -73,14 +74,17 @@ async function rightsOn(req: FastifyRequest, employeeId: string) {
     // Nobody approves their own hours.
     approve: access.permissions.has("time.approve") && !own,
     managerEdit: access.permissions.has("time.edit") && !own,
+    // Own leave goes through a request, never through the day correction.
+    editLeave: access.permissions.has("leave.edit") && !own,
   };
 }
 
 function totalsOf(days: TimeDayDto[]): TimesheetDto["totals"] {
-  const relevant = days.filter((d) => d.planned.minutes > 0 || d.workedMinutes > 0 || d.punches.length > 0);
+  const relevant = days.filter((d) => d.planned.minutes > 0 || d.workedMinutes > 0 || d.punches.length > 0 || d.leaveMinutes > 0);
   return {
     plannedMinutes: days.reduce((s, d) => s + d.planned.minutes, 0),
     workedMinutes: days.reduce((s, d) => s + d.workedMinutes, 0),
+    leaveMinutes: days.reduce((s, d) => s + d.leaveMinutes, 0),
     diffMinutes: days.reduce((s, d) => s + d.diffMinutes, 0),
     days: relevant.length,
     approvedDays: relevant.filter((d) => d.approved).length,
@@ -95,7 +99,22 @@ async function timesheet(req: FastifyRequest, employeeId: string, month: string)
   const dates = datesOfMonth(month);
   const data = (await loadTimeData([employeeId], dates[0]!, dates[dates.length - 1]!)).get(employeeId)!;
   const days = computeDays(data, dates);
-  return { employeeId, displayName: e.name, month, days, totals: totalsOf(days), canEdit: rights.edit, canApprove: rights.approve };
+  return {
+    employeeId,
+    displayName: e.name,
+    month,
+    days,
+    totals: totalsOf(days),
+    canEdit: rights.edit,
+    canApprove: rights.approve,
+    canEditLeave: rights.editLeave,
+  };
+}
+
+/** A past day, or today once the employee has clocked out (the clock is not open). */
+function dayIsOver(d: TimeDayDto, today: string): boolean {
+  if (d.date < today) return true;
+  return d.date === today && d.punches.length > 0 && d.punches[d.punches.length - 1]!.kind === "out";
 }
 
 async function clockState(employeeId: string): Promise<ClockStateDto> {
@@ -112,8 +131,32 @@ async function clockState(employeeId: string): Promise<ClockStateDto> {
     employeeId,
     clockedIn: last?.kind === "in",
     since: last?.kind === "in" ? last.at.toISOString() : null,
-    today: todays.map((p) => ({ id: p.id, kind: p.kind as "in" | "out", at: p.at.toISOString(), time: localParts(p.at).time })),
+    today: todays.map((p) => ({ id: p.id, kind: p.kind as "in" | "out", at: p.at.toISOString(), time: localParts(p.at).time, auto: p.auto })),
+    missedClockOut: await missedClockOuts(employeeId),
   };
+}
+
+/** Recent days the clock closed automatically and nobody filled in the end time yet. */
+async function missedClockOuts(employeeId: string): Promise<string[]> {
+  const since = new Date(Date.now() - MISSED_CLOCK_OUT_DAYS * 86_400_000);
+  const autos = await db
+    .select({ at: schema.timePunches.at })
+    .from(schema.timePunches)
+    .where(and(eq(schema.timePunches.employeeId, employeeId), eq(schema.timePunches.auto, true), gte(schema.timePunches.at, since)));
+  const dates = [...new Set(autos.map((p) => localParts(p.at).date))];
+  if (!dates.length) return [];
+  const done = await db
+    .select({ date: schema.timeDays.date })
+    .from(schema.timeDays)
+    .where(
+      and(
+        eq(schema.timeDays.employeeId, employeeId),
+        inArray(schema.timeDays.date, dates),
+        or(isNotNull(schema.timeDays.calcEnd), isNotNull(schema.timeDays.approvedAt)),
+      ),
+    );
+  const resolved = new Set(done.map((d) => d.date));
+  return dates.filter((d) => !resolved.has(d)).sort();
 }
 
 export const timeRoutes: FastifyPluginAsync = async (app) => {
@@ -122,7 +165,7 @@ export const timeRoutes: FastifyPluginAsync = async (app) => {
   app.get("/api/time/clock", { preHandler: requireAuth }, async (req): Promise<ClockStateDto> => {
     const access = await getAccess(req.user!.id);
     const employeeId = access.permissions.has("time.clock") ? await employeeOfUser(req.user!.id) : null;
-    if (!employeeId) return { employeeId: null, clockedIn: false, since: null, today: [] };
+    if (!employeeId) return { employeeId: null, clockedIn: false, since: null, today: [], missedClockOut: [] };
     return clockState(employeeId);
   });
 
@@ -196,6 +239,7 @@ export const timeRoutes: FastifyPluginAsync = async (app) => {
         department: p.department,
         plannedMinutes: t.plannedMinutes,
         workedMinutes: t.workedMinutes,
+        leaveMinutes: t.leaveMinutes,
         diffMinutes: t.diffMinutes,
         days: t.days,
         approvedDays: t.approvedDays,
@@ -245,11 +289,17 @@ export const timeRoutes: FastifyPluginAsync = async (app) => {
   async function approve(req: FastifyRequest, employeeId: string, dates: string[]): Promise<number> {
     const T = schema.timeDays;
     const now = new Date();
+    if (!dates.length) return 0;
+    // Freeze the clock-rule result, so a later rule change never moves an approved day.
+    const sorted = [...dates].sort();
+    const data = (await loadTimeData([employeeId], sorted[0]!, sorted[sorted.length - 1]!)).get(employeeId)!;
+    const computed = new Map(computeDays(data, sorted).map((d) => [d.date, d]));
     for (const date of dates) {
+      const frozen = { calcFrozen: true, frozenStart: computed.get(date)?.ruleStart ?? null, frozenEnd: computed.get(date)?.ruleEnd ?? null };
       await db
         .insert(T)
-        .values({ employeeId, date, approvedAt: now, approvedBy: req.user!.id, updatedBy: req.user!.id })
-        .onConflictDoUpdate({ target: [T.employeeId, T.date], set: { approvedAt: now, approvedBy: req.user!.id, updatedAt: now } });
+        .values({ employeeId, date, approvedAt: now, approvedBy: req.user!.id, updatedBy: req.user!.id, ...frozen })
+        .onConflictDoUpdate({ target: [T.employeeId, T.date], set: { approvedAt: now, approvedBy: req.user!.id, updatedAt: now, ...frozen } });
     }
     if (dates.length) await audit(req, "time.days_approved", { type: "employee", id: employeeId }, { dates });
     return dates.length;
@@ -262,6 +312,10 @@ export const timeRoutes: FastifyPluginAsync = async (app) => {
     const { dates } = DatesBody.parse(req.body);
     const today = todayLocal();
     if (dates.some((d) => d > today)) throw badRequest("dayInFuture");
+    if (dates.includes(today)) {
+      const sheet = await timesheet(req, id, today.slice(0, 7));
+      if (!dayIsOver(sheet.days.find((d) => d.date === today)!, today)) throw badRequest("dayNotOver");
+    }
     return { ok: true, approved: await approve(req, id, [...new Set(dates)]) };
   });
 
@@ -274,7 +328,7 @@ export const timeRoutes: FastifyPluginAsync = async (app) => {
     const sheet = await timesheet(req, id, month);
     const today = todayLocal();
     const candidates = sheet.days.filter(
-      (d) => d.date <= today && !d.approved && (d.planned.minutes > 0 || d.workedMinutes > 0 || d.punches.length > 0),
+      (d) => dayIsOver(d, today) && !d.approved && (d.planned.minutes > 0 || d.workedMinutes > 0 || d.punches.length > 0 || d.leaveMinutes > 0),
     );
     const ready = candidates.filter((d) => d.issues.length === 0).map((d) => d.date);
     return { ok: true, approved: await approve(req, id, ready), skipped: candidates.length - ready.length };
@@ -288,7 +342,7 @@ export const timeRoutes: FastifyPluginAsync = async (app) => {
     const T = schema.timeDays;
     const reopened = await db
       .update(T)
-      .set({ approvedAt: null, approvedBy: null, updatedBy: req.user!.id, updatedAt: new Date() })
+      .set({ approvedAt: null, approvedBy: null, calcFrozen: false, frozenStart: null, frozenEnd: null, updatedBy: req.user!.id, updatedAt: new Date() })
       .where(and(eq(T.employeeId, id), inArray(T.date, dates), isNotNull(T.approvedAt)))
       .returning({ date: T.date });
     if (reopened.length) await audit(req, "time.days_reopened", { type: "employee", id }, { dates: reopened.map((r) => r.date) });

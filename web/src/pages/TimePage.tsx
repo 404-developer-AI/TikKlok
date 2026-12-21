@@ -11,7 +11,9 @@ import {
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router";
+import { DayLeaveSection, lineMinutes, linesOf, type LeaveLine } from "../components/DayLeaveSection";
 import { useClock } from "../components/TimeClock";
+import { useCatalog } from "../i18n/catalog";
 import { Alert, Dialog, Field, Icon, Loading, PageHeader } from "../components/ui";
 import { useLocale, useT } from "../i18n";
 import { common } from "../i18n/common";
@@ -51,6 +53,7 @@ const messages = defineMessages({
     approvedBy: "Approved by {name}",
     open: "Open",
     edited: "corrected",
+    byRule: "clock rule \"{name}\"",
     approveMonth: "Approve month",
     approveMonthHint: "Approves every past day without a point to check. Days with a point to check stay open.",
     approvedResult: "{n} days approved.",
@@ -62,7 +65,7 @@ const messages = defineMessages({
     out: "Out",
     calcStart: "Calculation start",
     calcEnd: "Calculation end",
-    calcHint: "Empty = the time clock.",
+    calcHint: "Empty = the time clock after the clock rules.",
     breakMinutes: "Break (minutes)",
     breakRule: "Empty = the rule: the planned break on a full day, otherwise none.",
     note: "Note",
@@ -74,6 +77,10 @@ const messages = defineMessages({
     issue_missing_out: "Clock-out missing",
     issue_no_punches: "No clock times",
     issue_unplanned: "Worked, not planned",
+    issue_auto_out: "Not clocked out",
+    autoOutTitle: "The clock closed automatically at {time}. Fill in the real end time.",
+    autoOutHelp: "Not clocked out: the clock closed automatically at {time}. Fill in the real end time under Calculation end; until then this day counts no hours.",
+    auto: "auto",
     break_planned: "planned",
     break_employee: "by employee",
     break_manager: "by HR",
@@ -85,6 +92,9 @@ const messages = defineMessages({
     totalDiff: "Difference",
     totalApproved: "Days approved",
     totalIssues: "Days to check",
+    leave: "Leave",
+    totalLeave: "Leave",
+    leaveInvalid: "Fill in the hours of every leave line (between 0.01 and 24).",
   },
   nl: {
     title: "Prestaties",
@@ -117,6 +127,7 @@ const messages = defineMessages({
     approvedBy: "Goedgekeurd door {name}",
     open: "Open",
     edited: "aangepast",
+    byRule: "tikregel \"{name}\"",
     approveMonth: "Maand goedkeuren",
     approveMonthHint: "Keurt elke voorbije dag zonder aandachtspunt goed. Dagen met een aandachtspunt blijven open.",
     approvedResult: "{n} dagen goedgekeurd.",
@@ -128,7 +139,7 @@ const messages = defineMessages({
     out: "Uit",
     calcStart: "Berekening start",
     calcEnd: "Berekening einde",
-    calcHint: "Leeg = de tikklok.",
+    calcHint: "Leeg = de tikklok na de tikregels.",
     breakMinutes: "Pauze (minuten)",
     breakRule: "Leeg = de regel: de geplande pauze op een volle dag, anders geen.",
     note: "Opmerking",
@@ -140,6 +151,10 @@ const messages = defineMessages({
     issue_missing_out: "Uittikken ontbreekt",
     issue_no_punches: "Geen kloktijden",
     issue_unplanned: "Gewerkt, niet gepland",
+    issue_auto_out: "Niet uitgetikt",
+    autoOutTitle: "De klok sloot automatisch om {time}. Vul de echte eindtijd in.",
+    autoOutHelp: "Niet uitgetikt: de klok sloot automatisch om {time}. Vul de echte eindtijd in bij Berekening einde; tot dan telt deze dag geen uren.",
+    auto: "auto",
     break_planned: "gepland",
     break_employee: "door werknemer",
     break_manager: "door HR",
@@ -151,6 +166,9 @@ const messages = defineMessages({
     totalDiff: "Verschil",
     totalApproved: "Dagen goedgekeurd",
     totalIssues: "Dagen na te kijken",
+    leave: "Verlof",
+    totalLeave: "Verlof",
+    leaveInvalid: "Vul de uren van elke verloflijn in (tussen 0,01 en 24).",
   },
 });
 
@@ -253,6 +271,7 @@ function Overview({ ownId }: { ownId: string | null }) {
                   <th className="hide-mobile">{t("department")}</th>
                   <th className="num hide-mobile">{t("planned")}</th>
                   <th className="num">{t("worked")}</th>
+                  <th className="num hide-mobile">{t("leave")}</th>
                   <th className="num">{t("difference")}</th>
                   <th className="num">{t("approvedDays")}</th>
                   <th className="num">{t("attention")}</th>
@@ -265,6 +284,7 @@ function Overview({ ownId }: { ownId: string | null }) {
                     <td className="hide-mobile">{s.department || "—"}</td>
                     <td className="num hide-mobile">{formatMinutes(s.plannedMinutes)}</td>
                     <td className="num">{formatMinutes(s.workedMinutes)}</td>
+                    <td className="num hide-mobile">{s.leaveMinutes ? formatMinutes(s.leaveMinutes) : "—"}</td>
                     <td className="num">
                       <Diff minutes={s.diffMinutes} />
                     </td>
@@ -307,6 +327,7 @@ export function TimesheetPage({ me }: { me: MeResponse }) {
   const [busy, setBusy] = useState(false);
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Brussels" });
   const phone = useIsPhone();
+  const cat = useCatalog();
 
   if (q.isLoading) return <Loading />;
   const sheet = q.data;
@@ -367,6 +388,12 @@ export function TimesheetPage({ me }: { me: MeResponse }) {
               <div className="stat-label">{t("totalWorked")}</div>
               <div className="stat-value">{formatMinutes(sheet.totals.workedMinutes)}</div>
             </div>
+            {sheet.totals.leaveMinutes > 0 && (
+              <div className="stat">
+                <div className="stat-label">{t("totalLeave")}</div>
+                <div className="stat-value">{formatMinutes(sheet.totals.leaveMinutes)}</div>
+              </div>
+            )}
             <div className="stat">
               <div className="stat-label">{t("totalDiff")}</div>
               <div className="stat-value">
@@ -430,11 +457,12 @@ export function TimesheetPage({ me }: { me: MeResponse }) {
                 <tbody>
                   {sheet.days.map((d) => {
                     const off = d.planned.minutes === 0;
-                    const clickable = (sheet.canEdit || sheet.canApprove) && d.date <= today;
+                    // Leave can be entered ahead (HR, employer); hours only on days that happened.
+                    const clickable = ((sheet.canEdit || sheet.canApprove) && d.date <= today) || sheet.canEditLeave || d.leave.length > 0;
                     return (
                       <tr
                         key={d.date}
-                        className={[off ? "ts-off" : "", d.date === today ? "ts-today" : "", clickable ? "clickable" : ""].join(" ")}
+                        className={[off ? "ts-off" : "", d.date === today ? "ts-today" : "", d.issues.includes("auto_out") ? "ts-alert" : "", clickable ? "clickable" : ""].join(" ")}
                         onClick={() => clickable && setEditing(d)}
                       >
                         <td className="ts-day">{dayLabel(d.date)}</td>
@@ -452,12 +480,21 @@ export function TimesheetPage({ me }: { me: MeResponse }) {
                         <td className="ts-start hide-mobile muted">{d.servicedesk.loginStart ?? "—"}</td>
                         <td className="hide-mobile muted">{d.servicedesk.registrationStart ?? "—"}</td>
                         <td className="hide-mobile">{d.clockIn ?? "—"}</td>
-                        <td className={`ts-calc ${d.calcStart !== d.clockIn ? "is-edited" : ""}`} title={d.calcStart !== d.clockIn ? t("edited") : undefined}>
+                        <td
+                          className={`ts-calc ${d.calcStart !== d.clockIn ? "is-edited" : ""}`}
+                          title={d.startRule ? t("byRule", { name: d.startRule }) : d.calcStart !== d.clockIn ? t("edited") : undefined}
+                        >
                           {d.calcStart ?? "—"}
                         </td>
                         <td className="ts-end hide-mobile muted">{d.servicedesk.registrationEnd ?? "—"}</td>
-                        <td className="hide-mobile">{d.clockOut ?? "—"}</td>
-                        <td className={`ts-calc ${d.calcEnd !== d.clockOut ? "is-edited" : ""}`} title={d.calcEnd !== d.clockOut ? t("edited") : undefined}>
+                        <td className="hide-mobile" title={d.autoOut ? t("autoOutTitle", { time: d.clockOut ?? "" }) : undefined}>
+                          {d.clockOut ?? "—"}
+                          {d.autoOut && <span className="chip chip-warning chip-inline">{t("auto")}</span>}
+                        </td>
+                        <td
+                          className={`ts-calc ${d.calcEnd !== d.clockOut ? "is-edited" : ""}`}
+                          title={d.endRule ? t("byRule", { name: d.endRule }) : d.calcEnd !== d.clockOut ? t("edited") : undefined}
+                        >
                           {d.calcEnd ?? "—"}
                         </td>
                         <td className="num" title={d.breakSource !== "none" ? t(`break_${d.breakSource}`) : undefined}>
@@ -467,6 +504,11 @@ export function TimesheetPage({ me }: { me: MeResponse }) {
                         <td className="num">{off && !d.workedMinutes ? "" : d.date > today ? "" : <Diff minutes={d.diffMinutes} />}</td>
                         <td>
                           <div className="chips">
+                            {d.leaveMinutes > 0 && (
+                              <span className="chip chip-info" title={d.leave.map((l) => `${cat.counter(l.counterType, l.counterType)} ${formatMinutes(l.minutes)}`).join(", ")}>
+                                {t("leave")} {formatMinutes(d.leaveMinutes)}
+                              </span>
+                            )}
                             {d.issues.map((i) => (
                               <span key={i} className="chip chip-warning">
                                 {t(`issue_${i}` as `issue_${DayIssue}`)}
@@ -500,6 +542,7 @@ export function TimesheetPage({ me }: { me: MeResponse }) {
           onSaved={async () => {
             setEditing(null);
             await queryClient.invalidateQueries({ queryKey: ["timesheet"] });
+            await queryClient.invalidateQueries({ queryKey: ["leave"] });
           }}
         />
       )}
@@ -529,7 +572,13 @@ function DayDialog({
   const [note, setNote] = useState(day.note);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const editable = sheet.canEdit && !day.approved;
+  const f = useFormat();
+  const [leaveLines, setLeaveLines] = useState<LeaveLine[]>(() => linesOf(day, (n) => f.number(n, 2)));
+  const isFuture = day.date > new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Brussels" });
+  const editable = sheet.canEdit && !day.approved && !isFuture;
+  const leaveEditable = sheet.canEditLeave && !day.approved;
+  const leaveChanged =
+    JSON.stringify(leaveLines.map((l) => [l.counterType, lineMinutes(l.hours)])) !== JSON.stringify(day.leave.map((l) => [l.counterType, l.minutes]));
 
   async function run(fn: () => Promise<unknown>) {
     setBusy(true);
@@ -546,16 +595,25 @@ function DayDialog({
   function save(e: FormEvent) {
     e.preventDefault();
     // A time equal to the clock is stored as "use the clock", so a later punch correction still applies.
-    const start = calcStart && calcStart !== day.clockIn ? calcStart : null;
-    const end = calcEnd && calcEnd !== day.clockOut ? calcEnd : null;
-    void run(() =>
-      api.put(`/api/time/employees/${sheet.employeeId}/days/${day.date}`, {
-        calcStart: start,
-        calcEnd: end,
-        breakMinutes: breakText.trim() === "" ? null : Math.round(Number(breakText)),
-        note,
-      }),
-    );
+    // Equal to what the clock rules give = no manual correction, so the rules keep applying.
+    const start = calcStart && calcStart !== day.ruleStart ? calcStart : null;
+    const end = calcEnd && calcEnd !== day.ruleEnd ? calcEnd : null;
+    const entries = leaveLines.map((l) => ({ counterType: l.counterType, minutes: lineMinutes(l.hours) }));
+    if (leaveEditable && leaveChanged && entries.some((x) => x.minutes === null)) {
+      setError(t("leaveInvalid"));
+      return;
+    }
+    void run(async () => {
+      if (editable) {
+        await api.put(`/api/time/employees/${sheet.employeeId}/days/${day.date}`, {
+          calcStart: start,
+          calcEnd: end,
+          breakMinutes: breakText.trim() === "" ? null : Math.round(Number(breakText)),
+          note,
+        });
+      }
+      if (leaveEditable && leaveChanged) await api.put(`/api/leave/employees/${sheet.employeeId}/days/${day.date}`, { entries });
+    });
   }
 
   return (
@@ -577,7 +635,7 @@ function DayDialog({
               {t("approveDay")}
             </button>
           )}
-          {editable && (
+          {(editable || leaveEditable) && (
             <button type="submit" form="day-form" className="btn btn-primary" disabled={busy}>
               {busy ? c("saving") : c("save")}
             </button>
@@ -587,6 +645,8 @@ function DayDialog({
     >
       {error && <Alert kind="error">{error}</Alert>}
       {day.approved && <Alert kind="info">{t("readOnlyApproved")}</Alert>}
+      {isFuture && <Alert kind="info">{t("future")}</Alert>}
+      {day.issues.includes("auto_out") && <Alert kind="warning">{t("autoOutHelp", { time: day.clockOut ?? "" })}</Alert>}
       <h4>{t("punches")}</h4>
       {day.punches.length === 0 ? (
         <p className="muted">{t("noPunches")}</p>
@@ -595,6 +655,7 @@ function DayDialog({
           {day.punches.map((p) => (
             <span key={p.id} className={`chip ${p.kind === "in" ? "chip-ok" : "chip-muted"}`}>
               {p.kind === "in" ? t("in") : t("out")} {p.time}
+              {p.auto ? ` (${t("auto")})` : ""}
             </span>
           ))}
         </div>
@@ -633,6 +694,7 @@ function DayDialog({
         <Field label={t("note")} htmlFor="d-note">
           <textarea id="d-note" className="input" rows={2} maxLength={TIME_LIMITS.noteLength} value={note} disabled={!editable} onChange={(e) => setNote(e.target.value)} />
         </Field>
+        <DayLeaveSection day={day} lines={leaveLines} editable={leaveEditable} onChange={setLeaveLines} />
       </form>
     </Dialog>
   );

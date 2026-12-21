@@ -40,19 +40,22 @@ Status: ✅ done · 🔨 in progress · ⏳ planned · ❓ to decide
 - ✅ Clock in / clock out from phone or PC, always visible; break question on a long half day
 - ✅ Hours per employee per month: time clock, calculation, break, difference and points to check
 - ✅ Corrections by the employee, approval by employer or HR (per day or per month)
+- ✅ Automatic clock-out at a set time (default 22:00); the day is marked until the end time is filled in
 - ⏳ Servicedesk login and time registration columns (servicedesk link)
 - ⏳ Team overview for employers: who is in, who is out
 - ❓ Location check (GPS, IP range, or none)
 - ❓ Rounding and overtime rules
 - ❓ Offline clocking (service worker queue)
 
-## 0.4 — Leave ⏳ (scope to discuss)
+## 0.4 — Leave
 
 - ✅ Counters with payroll codes and a yearly start balance
-- ⏳ Leave types linked to the counters
-- ⏳ Requests by employees, approval by employer or HR
+- ✅ Leave requests on the counters (whole days, half day, hours), approval by employer, HR or admin
+- ✅ Cancelling approved leave as a request that needs approval
+- ✅ Leave on a day in the hours correction (HR, employer), counted in the timesheet
+- ✅ Counters on the home page (only those not at 0)
+- ✅ E-mail notifications (Microsoft Graph, mailbox set in Settings)
 - ⏳ Team calendar
-- ❓ E-mail notifications (Microsoft Graph or SMTP)
 - ❓ Sync approved leave to Outlook calendars
 
 ## 0.5 — Reporting ⏳
@@ -60,7 +63,7 @@ Status: ✅ done · 🔨 in progress · ⏳ planned · ❓ to decide
 - ⏳ Monthly hours per employee
 - ⏳ Payroll export in the social secretariat's `RegisterTime` XML format (salary codes per day and contract; see ARCHITECTURE.md)
 - ⏳ Contract numbers for the payroll export in the employee's administrative data
-- ⏳ Overtime adds to the recuperation counter (with the time clock)
+- ✅ Overtime adds to the recuperation counter, short time takes from it (approved days, to the minute)
 - ⏳ Leave balances and usage
 
 ## Later / to decide ❓

@@ -74,7 +74,7 @@ Local development needs PostgreSQL and a `.env` (see `.env.example`).
 - `server/src/auth/` — `session.ts`, `password.ts`, `entra.ts`, `graph.ts` (Microsoft Graph), `rbac.ts`
 - `server/src/routes/` — `setup.ts`, `auth.ts`, `admin.ts`, `employees.ts`, `equipment.ts`, `security.ts`, `planning.ts`, `time.ts`; add one file per feature area
 - `server/src/security/` — IP blocking: `detector.ts` (in memory, no database), `service.ts` (proposals, rules, minute job), `glob.ts`, `ip.ts`. A new sign-in flow audits its failures as `auth.login_failed` or `auth.login_refused`, so they count as failed sign-ins
-- `server/src/time/model.ts` — planned blocks, holidays and the calculation of a time clock day (break rule, difference, points to check)
+- `server/src/time/model.ts` — planned blocks, holidays and the calculation of a time clock day (break rule, difference, points to check); `autoClockOut.ts` — the minute job that closes open clocks
 - `server/src/lib/` — `settings.ts` (typed settings), `audit.ts`, `crypto.ts`, `errors.ts`, `messages.ts` (user-facing messages, English and Dutch)
 - `server/src/cli.ts` — maintenance commands used by `tikklok` on the server
 - `web/src/pages/` — one file per screen; `web/src/lib/api.ts` adds the CSRF and language headers

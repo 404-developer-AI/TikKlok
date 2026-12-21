@@ -13,6 +13,7 @@ import {
   type HolidaySyncResult,
   type HolidayTemplateDto,
   type ScheduleTemplateDto,
+  type TimeClockSettings,
   type WeekPlan,
 } from "@tikklok/shared";
 import { and, asc, count, desc, eq, gte, inArray, isNull, lt, or } from "drizzle-orm";
@@ -22,6 +23,7 @@ import { assertPermission, requirePermission } from "../auth/rbac.js";
 import { db, schema } from "../db/index.js";
 import { audit } from "../lib/audit.js";
 import { badRequest, conflict, HttpError, notFound } from "../lib/errors.js";
+import { getSetting, setSetting } from "../lib/settings.js";
 import { languageOf } from "../lib/messages.js";
 
 const IdParams = z.object({ id: z.uuid() });
@@ -155,7 +157,30 @@ async function scheduleDto(row: typeof schema.scheduleTemplates.$inferSelect, em
   };
 }
 
+const ClockSettingsBody = z.object({
+  autoClockOut: z.boolean(),
+  autoClockOutTime: z.string().refine(isTimeOfDay, "timeInvalid"),
+});
+
 export const planningRoutes: FastifyPluginAsync = async (app) => {
+  // --- Time clock settings ---------------------------------------------------
+
+  app.get("/api/planning/clock-settings", { preHandler: requirePermission("planning.view") }, async (req): Promise<TimeClockSettings> => {
+    await assertPermission(req.user!.id, "planning.view");
+    return getSetting("timeClock");
+  });
+
+  app.put("/api/planning/clock-settings", { preHandler: requirePermission("planning.manage") }, async (req): Promise<TimeClockSettings> => {
+    await assertPermission(req.user!.id, "planning.manage");
+    const body = ClockSettingsBody.parse(req.body);
+    // Before noon would close the clock in the middle of a normal working day.
+    if (minutesOf(body.autoClockOutTime) < 12 * 60) throw badRequest("autoClockOutTooEarly");
+    const before = await getSetting("timeClock");
+    await setSetting("timeClock", body, req.user!.id);
+    await audit(req, "settings.time_clock_changed", { type: "settings", id: "timeClock" }, { before, after: body });
+    return body;
+  });
+
   // --- Schedule templates ---------------------------------------------------
 
   app.get("/api/planning/schedules", { preHandler: requirePermission("planning.view") }, async (req): Promise<ScheduleTemplateDto[]> => {

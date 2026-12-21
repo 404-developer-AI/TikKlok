@@ -1,7 +1,9 @@
 import { ORG_TIME_ZONE, defineMessages, formatMinutes, type BreakQuestion, type ClockStateDto } from "@tikklok/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import { Link } from "react-router";
 import { useLocale, useT } from "../i18n";
+import { useFormat } from "../lib/format";
 import { common } from "../i18n/common";
 import { ApiError, api, errorMessage } from "../lib/api";
 import { Alert, Dialog, Field, Icon } from "./ui";
@@ -10,6 +12,8 @@ const messages = defineMessages({
   en: {
     clockIn: "Clock in",
     clockOut: "Clock out",
+    missed: "Not clocked out on {date}. Fill in your end time.",
+    missedMany: "Not clocked out on {n} days. Fill in your end times.",
     inSince: "In since {time}",
     out: "Not clocked in",
     lastOut: "Out at {time}",
@@ -24,6 +28,8 @@ const messages = defineMessages({
   nl: {
     clockIn: "Intikken",
     clockOut: "Uittikken",
+    missed: "Niet uitgetikt op {date}. Vul je eindtijd in.",
+    missedMany: "{n} dagen niet uitgetikt. Vul je eindtijden in.",
     inSince: "Binnen sinds {time}",
     out: "Niet ingetikt",
     lastOut: "Uit om {time}",
@@ -59,6 +65,7 @@ export function TimeClock({ compact = false }: { compact?: boolean }) {
   const c = useT(common);
   const clock = useClock();
   const locale = useLocale();
+  const f = useFormat();
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -99,10 +106,15 @@ export function TimeClock({ compact = false }: { compact?: boolean }) {
   const lastOut = [...state.today].reverse().find((p) => p.kind === "out");
   const status = state.clockedIn && state.since ? t("inSince", { time: hhmmLocal(state.since, locale) }) : lastOut ? t("lastOut", { time: lastOut.time }) : t("out");
 
+  const missed = state.missedClockOut;
+  const missedText = missed.length === 1 ? t("missed", { date: f.date(missed[0]!) }) : t("missedMany", { n: missed.length });
+  const missedLink = missed.length ? `/time/${state.employeeId}?month=${missed[0]!.slice(0, 7)}` : "";
+
   return (
     <>
       {compact ? (
-        <button className={`clock-compact ${state.clockedIn ? "is-in" : ""}`} onClick={() => punch(action)} disabled={busy} title={status}>
+        <button className={`clock-compact ${state.clockedIn ? "is-in" : ""}`} onClick={() => punch(action)} disabled={busy} title={missed.length ? `${status} · ${missedText}` : status}>
+          {missed.length > 0 && <span className="clock-badge" aria-label={missedText} />}
           <Icon name={state.clockedIn ? "logout" : "login"} />
           {state.clockedIn ? t("clockOut") : t("clockIn")}
         </button>
@@ -116,6 +128,11 @@ export function TimeClock({ compact = false }: { compact?: boolean }) {
             <Icon name={state.clockedIn ? "logout" : "login"} />
             {state.clockedIn ? t("clockOut") : t("clockIn")}
           </button>
+          {missed.length > 0 && (
+            <Link className="clock-missed" to={missedLink}>
+              {missedText}
+            </Link>
+          )}
         </div>
       )}
       {error && (

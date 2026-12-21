@@ -6,6 +6,7 @@
  * error.
  */
 import {
+  COUNTER_LABELS_NL,
   COUNTER_TYPES,
   COUNTER_UNITS,
   EMPLOYMENT_TYPES,
@@ -70,6 +71,19 @@ const PERMISSIONS_NL: Record<PermissionKey, { label: string; description: string
   "time.view": { label: "Uren bekijken", description: "De maanduren van elke werknemer: planning, kloktijden en berekende tijden." },
   "time.edit": { label: "Uren corrigeren", description: "De berekende start, het einde en de pauze van elke werknemer corrigeren voor goedkeuring." },
   "time.approve": { label: "Uren goedkeuren", description: "Dagen of een hele maand van een werknemer goedkeuren, en goedgekeurde dagen heropenen." },
+  "leave.request": {
+    label: "Verlof aanvragen",
+    description: "Verlof aanvragen op je eigen tellers, je eigen tellers en aanvragen zien, en vragen om goedgekeurd verlof te annuleren.",
+  },
+  "leave.view": { label: "Verlof bekijken", description: "De verlofaanvragen van elke werknemer." },
+  "leave.approve": {
+    label: "Verlof goedkeuren",
+    description: "Verlofaanvragen en annuleringen van andere werknemers goedkeuren of weigeren.",
+  },
+  "leave.edit": {
+    label: "Verlof op een dag wijzigen",
+    description: "Verlof op een dag van een andere werknemer toevoegen, wijzigen of verwijderen in de prestaties, bijvoorbeeld ziekte.",
+  },
   "users.view": { label: "Gebruikers bekijken", description: "De gebruikerslijst en de rollen van elke gebruiker." },
   "users.manage": { label: "Gebruikers beheren", description: "Gebruikers rollen geven en hun toegang aan- of uitzetten." },
   "roles.manage": { label: "Rollen beheren", description: "Eigen rollen aanmaken, wijzigen en verwijderen." },
@@ -90,6 +104,7 @@ const GROUPS_NL: Record<PermissionGroup, string> = {
   Employees: "Werknemers",
   Planning: "Planning",
   Time: "Prestaties",
+  Leave: "Verlof",
   Administration: "Beheer",
 };
 
@@ -154,21 +169,7 @@ const OPTION_LISTS = {
 
 export type OptionList = keyof typeof OPTION_LISTS;
 
-const COUNTERS_NL: Record<CounterTypeKey, string> = {
-  statutory_holiday: "Wettelijke vakantie",
-  carried_holiday_y1: "Overgedragen wettelijke vakantie na schorsing (jaar −1)",
-  carried_holiday_y2: "Overgedragen wettelijke vakantie na schorsing (jaar −2)",
-  paid_public_holiday: "Betaalde feestdag",
-  paid_compensatory_rest: "Betaalde inhaalrust",
-  recuperation: "Recuperatie",
-  short_leave: "Klein verlet",
-  family_leave: "Familiaal verlof",
-  paternity_leave: "Vaderschapsverlof (RIZIV)",
-  authorized_absence: "Toegestane afwezigheid",
-  unauthorized_absence: "Ongewettigde afwezigheid",
-  sickness: "Ziekte",
-  work_accident: "Arbeidsongeval",
-};
+const COUNTERS_NL: Record<CounterTypeKey, string> = COUNTER_LABELS_NL;
 
 /** Translated labels of the shared lists, in the current language. */
 export function useCatalog() {

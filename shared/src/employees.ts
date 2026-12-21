@@ -67,6 +67,26 @@ export const COUNTER_TYPES = [
 
 export type CounterTypeKey = (typeof COUNTER_TYPES)[number]["key"];
 
+/**
+ * Dutch counter names. Kept here (not only in the web catalog) because the
+ * server needs them too, for the leave e-mails.
+ */
+export const COUNTER_LABELS_NL: Record<CounterTypeKey, string> = {
+  statutory_holiday: "Wettelijke vakantie",
+  carried_holiday_y1: "Overgedragen wettelijke vakantie na schorsing (jaar −1)",
+  carried_holiday_y2: "Overgedragen wettelijke vakantie na schorsing (jaar −2)",
+  paid_public_holiday: "Betaalde feestdag",
+  paid_compensatory_rest: "Betaalde inhaalrust",
+  recuperation: "Recuperatie",
+  short_leave: "Klein verlet",
+  family_leave: "Familiaal verlof",
+  paternity_leave: "Vaderschapsverlof (RIZIV)",
+  authorized_absence: "Toegestane afwezigheid",
+  unauthorized_absence: "Ongewettigde afwezigheid",
+  sickness: "Ziekte",
+  work_accident: "Arbeidsongeval",
+};
+
 /** Payroll codes for hours worked (no counter). */
 export const PAYROLL_CODES_WORKED = {
   day: "0000",
@@ -160,7 +180,9 @@ export interface CounterDto {
   openingBalance: number;
   /**
    * Added automatically during the year: for the paid public holiday counter,
-   * one day per public holiday on a day the employee does not work.
+   * one day per public holiday on a day the employee does not work; for
+   * recuperation, the difference (overtime minus short time) of the approved
+   * days, in hours. Can be negative for recuperation.
    */
   earned: number;
   /** Filled by the leave module (planned); 0 until then. */

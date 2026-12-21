@@ -21,6 +21,8 @@ import { equipmentRoutes } from "./routes/equipment.js";
 import { planningRoutes } from "./routes/planning.js";
 import { securityRoutes } from "./routes/security.js";
 import { timeRoutes } from "./routes/time.js";
+import { leaveRoutes } from "./routes/leave.js";
+import { clockRuleRoutes } from "./routes/clockRules.js";
 import { setupRoutes } from "./routes/setup.js";
 import { countHit, isBlocked, isScannerPath, recordSignal } from "./security/detector.js";
 
@@ -130,6 +132,8 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(securityRoutes);
   await app.register(planningRoutes);
   await app.register(timeRoutes);
+  await app.register(leaveRoutes);
+  await app.register(clockRuleRoutes);
 
   // The built web app (web/dist). Unknown non-API GET routes fall back to
   // index.html so the client-side router can handle them.

@@ -34,6 +34,9 @@ export const BUILT_IN_ROLES: readonly BuiltInRoleDef[] = [
       "planning.view",
       "time.view",
       "time.approve",
+      "leave.view",
+      "leave.approve",
+      "leave.edit",
       "users.view",
       "audit.view",
     ],
@@ -58,6 +61,9 @@ export const BUILT_IN_ROLES: readonly BuiltInRoleDef[] = [
       "time.view",
       "time.edit",
       "time.approve",
+      "leave.view",
+      "leave.approve",
+      "leave.edit",
       "users.view",
       "users.manage",
     ],
@@ -66,7 +72,7 @@ export const BUILT_IN_ROLES: readonly BuiltInRoleDef[] = [
     key: "employee",
     name: "Employee",
     description: "Own time clock, own leave requests and own profile.",
-    permissions: ["time.clock"],
+    permissions: ["time.clock", "leave.request"],
   },
 ];
 
