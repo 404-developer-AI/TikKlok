@@ -1,0 +1,35 @@
+[Unit]
+Description=TikKlok (time clock and leave requests)
+After=network-online.target postgresql.service
+Wants=network-online.target
+Requires=postgresql.service
+
+[Service]
+Type=simple
+User=tikklok
+Group=tikklok
+WorkingDirectory=/opt/tikklok
+EnvironmentFile=/etc/tikklok/tikklok.env
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/node --enable-source-maps server/dist/index.js
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=20
+
+# Hardening: the app needs only the network and its database.
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target

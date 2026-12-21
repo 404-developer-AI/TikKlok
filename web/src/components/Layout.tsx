@@ -1,0 +1,106 @@
+import type { MeResponse } from "@tikklok/shared";
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
+import { api } from "../lib/api";
+import { can } from "../lib/auth";
+import { BrandMark, Icon, initials } from "./ui";
+
+interface NavItem {
+  to: string;
+  label: string;
+  icon: string;
+  permission?: string;
+  /** Shown in the phone's bottom bar. */
+  bottom?: boolean;
+}
+
+/**
+ * Employee functions (time clock, leave) are added here with `bottom: true`
+ * so they are one tap away on a phone, for every role.
+ */
+const MAIN: NavItem[] = [{ to: "/", label: "Home", icon: "home", bottom: true }];
+
+const ADMIN: NavItem[] = [
+  { to: "/admin/users", label: "Users", icon: "group", permission: "users.view" },
+  { to: "/admin/roles", label: "Roles", icon: "admin_panel_settings", permission: "roles.manage" },
+  { to: "/admin/audit", label: "Audit log", icon: "history", permission: "audit.view" },
+  { to: "/admin/settings", label: "Settings", icon: "settings", permission: "settings.manage" },
+];
+
+export function Layout({ me }: { me: MeResponse }) {
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+
+  useEffect(() => setDrawerOpen(false), [location.pathname]);
+
+  const admin = ADMIN.filter((i) => !i.permission || can(me, i.permission));
+
+  async function signOut() {
+    await api.post("/api/auth/logout");
+    queryClient.clear();
+    navigate("/login");
+  }
+
+  return (
+    <div className={`app ${drawerOpen ? "drawer-open" : ""}`}>
+      <aside className="sidebar">
+        <div className="brand">
+          <BrandMark />
+          <span className="brand-name">{me.organizationName || "TikKlok"}</span>
+        </div>
+        <nav className="nav" aria-label="Main">
+          {MAIN.map((i) => (
+            <NavLink key={i.to} to={i.to} end>
+              <Icon name={i.icon} />
+              {i.label}
+            </NavLink>
+          ))}
+          {admin.length > 0 && (
+            <>
+              <div className="nav-section overline">Administration</div>
+              {admin.map((i) => (
+                <NavLink key={i.to} to={i.to}>
+                  <Icon name={i.icon} />
+                  {i.label}
+                </NavLink>
+              ))}
+            </>
+          )}
+        </nav>
+        <div className="sidebar-footer">
+          <span className="avatar">{initials(me.user.displayName)}</span>
+          <div className="user-meta">
+            <div>{me.user.displayName}</div>
+            <div className="caption">{me.user.email}</div>
+          </div>
+          <button className="btn btn-ghost" onClick={signOut} title="Sign out" aria-label="Sign out">
+            <Icon name="logout" />
+          </button>
+        </div>
+      </aside>
+      <div className="drawer-backdrop" onClick={() => setDrawerOpen(false)} />
+
+      <main className="content">
+        <div className="content-inner">
+          <Outlet />
+        </div>
+      </main>
+
+      <nav className="bottom-nav" aria-label="Quick">
+        {MAIN.filter((i) => i.bottom).map((i) => (
+          <NavLink key={i.to} to={i.to} end>
+            <Icon name={i.icon} />
+            {i.label}
+          </NavLink>
+        ))}
+        <button onClick={() => setDrawerOpen(true)}>
+          <Icon name="menu" />
+          Menu
+        </button>
+      </nav>
+    </div>
+  );
+}

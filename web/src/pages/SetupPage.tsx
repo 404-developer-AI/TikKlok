@@ -1,0 +1,86 @@
+import type { SetupStatusResponse } from "@tikklok/shared";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState, type FormEvent } from "react";
+import { Alert, BrandMark, Field } from "../components/ui";
+import { api, errorMessage } from "../lib/api";
+
+/** First run: create the first local admin. After this, sign-in moves to Entra ID. */
+export function SetupPage() {
+  const queryClient = useQueryClient();
+  const status = useQuery({ queryKey: ["setup-status"], queryFn: () => api.get<SetupStatusResponse>("/api/setup/status") });
+  const [form, setForm] = useState({
+    token: "",
+    organizationName: "",
+    publicUrl: window.location.origin,
+    displayName: "",
+    email: "",
+    password: "",
+    confirm: "",
+  });
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value });
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+    if (form.password !== form.confirm) return setError("The two passwords are not the same.");
+    setBusy(true);
+    try {
+      const { confirm: _confirm, ...body } = form;
+      await api.post("/api/setup", body);
+      await queryClient.invalidateQueries();
+      window.location.assign("/admin/settings");
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="auth-page">
+      <form className="auth-card" onSubmit={submit} style={{ maxWidth: 520 }}>
+        <div className="brand">
+          <BrandMark />
+          <span>TikKlok setup</span>
+        </div>
+        <p className="muted">
+          Create the first administrator. This is a local account with a password. Afterwards you connect Microsoft Entra ID
+          and everyone else signs in with their work account.
+        </p>
+        {error && <Alert kind="error">{error}</Alert>}
+
+        {status.data?.tokenRequired && (
+          <Field label="Setup token" htmlFor="token" hint={<>Shown at the end of the install. On the server: <code>sudo tikklok setup-token</code></>}>
+            <input id="token" className="input" value={form.token} onChange={set("token")} required autoComplete="off" />
+          </Field>
+        )}
+        <Field label="Organization name" htmlFor="org">
+          <input id="org" className="input" value={form.organizationName} onChange={set("organizationName")} required placeholder="Example Company" />
+        </Field>
+        <Field label="Public URL" htmlFor="url" hint="The address employees open. Used for the Microsoft sign-in redirect.">
+          <input id="url" className="input" value={form.publicUrl} onChange={set("publicUrl")} required type="url" />
+        </Field>
+        <div className="grid-2">
+          <Field label="Your name" htmlFor="name">
+            <input id="name" className="input" value={form.displayName} onChange={set("displayName")} required autoComplete="name" />
+          </Field>
+          <Field label="E-mail" htmlFor="email">
+            <input id="email" className="input" type="email" value={form.email} onChange={set("email")} required autoComplete="username" />
+          </Field>
+          <Field label="Password" htmlFor="pw" hint="At least 12 characters.">
+            <input id="pw" className="input" type="password" value={form.password} onChange={set("password")} required minLength={12} autoComplete="new-password" />
+          </Field>
+          <Field label="Repeat password" htmlFor="pw2">
+            <input id="pw2" className="input" type="password" value={form.confirm} onChange={set("confirm")} required autoComplete="new-password" />
+          </Field>
+        </div>
+        <button className="btn btn-primary btn-block" disabled={busy}>
+          {busy ? "Creating…" : "Create administrator"}
+        </button>
+      </form>
+    </div>
+  );
+}

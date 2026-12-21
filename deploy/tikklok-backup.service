@@ -1,0 +1,8 @@
+[Unit]
+Description=TikKlok daily database backup
+After=postgresql.service
+Requires=postgresql.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/bash /opt/tikklok/deploy/tikklok.sh backup

@@ -1,0 +1,35 @@
+# Dependencies and builds
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Secrets and local configuration: never commit
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+*.dump
+*.sql.gz
+tikklok.env
+
+# Local data, exports and logs (may contain real names)
+*.log
+*.csv
+*.xlsx
+exports/
+backups/
+data/
+tmp/
+
+# Editors and OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+
+# Claude Code: personal settings stay local
+.claude/settings.local.json

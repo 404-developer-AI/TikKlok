@@ -1,0 +1,65 @@
+import type { ProvidersResponse } from "@tikklok/shared";
+import { useQuery } from "@tanstack/react-query";
+import type { ReactNode } from "react";
+import { Navigate, Route, Routes } from "react-router";
+import { Layout } from "./components/Layout";
+import { Alert, Loading } from "./components/ui";
+import { api, errorMessage } from "./lib/api";
+import { can, useMe } from "./lib/auth";
+import { AuditPage } from "./pages/AuditPage";
+import { HomePage } from "./pages/HomePage";
+import { LoginPage } from "./pages/LoginPage";
+import { NotFoundPage } from "./pages/NotFoundPage";
+import { RolesPage } from "./pages/RolesPage";
+import { SettingsPage } from "./pages/SettingsPage";
+import { SetupPage } from "./pages/SetupPage";
+import { UsersPage } from "./pages/UsersPage";
+
+export function App() {
+  const providers = useQuery({
+    queryKey: ["providers"],
+    queryFn: () => api.get<ProvidersResponse>("/api/auth/providers"),
+  });
+  const me = useMe();
+
+  if (providers.isLoading || me.isLoading) return <Loading />;
+  if (providers.error || me.error) {
+    return (
+      <div className="auth-page">
+        <div className="auth-card">
+          <Alert kind="error">The server cannot be reached: {errorMessage(providers.error ?? me.error)}</Alert>
+        </div>
+      </div>
+    );
+  }
+
+  const user = me.data;
+  if (providers.data?.needsSetup) {
+    return (
+      <Routes>
+        <Route path="*" element={<SetupPage />} />
+      </Routes>
+    );
+  }
+
+  const guard = (permission: string, element: ReactNode) => (can(user, permission) ? element : <NotFoundPage />);
+
+  return (
+    <Routes>
+      <Route path="/login" element={user ? <Navigate to="/" replace /> : <LoginPage providers={providers.data!} />} />
+      <Route path="/setup" element={<Navigate to="/" replace />} />
+      {user ? (
+        <Route element={<Layout me={user} />}>
+          <Route index element={<HomePage me={user} />} />
+          <Route path="admin/users" element={guard("users.view", <UsersPage me={user} />)} />
+          <Route path="admin/roles" element={guard("roles.manage", <RolesPage />)} />
+          <Route path="admin/audit" element={guard("audit.view", <AuditPage />)} />
+          <Route path="admin/settings" element={guard("settings.manage", <SettingsPage />)} />
+          <Route path="*" element={<NotFoundPage />} />
+        </Route>
+      ) : (
+        <Route path="*" element={<Navigate to="/login" replace />} />
+      )}
+    </Routes>
+  );
+}

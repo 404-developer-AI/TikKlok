@@ -1,0 +1,220 @@
+# Architecture
+
+TikKlok is a web app for time clocking and leave requests, used by three kinds
+of people: **employees**, **employers** and **HR staff**. This document
+describes how it is built and why. The look is in [BRANDING.md](BRANDING.md),
+access control in [ROLES-PERMISSIONS.md](ROLES-PERMISSIONS.md), and hosting in
+[DEPLOYMENT.md](DEPLOYMENT.md).
+
+## Overview
+
+```
+ Phone / PC browser
+        │  HTTPS (certificate on the Sophos XGS)
+        ▼
+ Sophos XGS ── WAF + web server (TLS termination, Let's Encrypt or own cert)
+        │  HTTP, port 8080, only from the XGS IP (ufw)
+        ▼
+ Ubuntu VPS
+   ├─ systemd: tikklok.service ── Node.js 24 (Fastify)
+   │     ├─ /api/*        JSON API
+   │     └─ /*            built React app (web/dist), SPA fallback
+   ├─ PostgreSQL (localhost only)
+   └─ systemd timer: daily pg_dump to /var/backups/tikklok
+        │
+        └─▶ login.microsoftonline.com (OpenID Connect, outbound only)
+```
+
+One process serves both the API and the web app, so there is no CORS, one
+origin, and one port to publish on the Sophos.
+
+## Stack
+
+| Layer | Choice | Why |
+|---|---|---|
+| Language | TypeScript everywhere | One language; the permission catalog and API types are shared between server and web. |
+| Server | Node.js 24 LTS, Fastify 5 | Fast, small, good plugin set (cookies, helmet, rate limit, static). |
+| Database | PostgreSQL (Ubuntu package) | Reliable, transactional, good with time data (`timestamptz`). |
+| ORM / migrations | Drizzle ORM + drizzle-kit | Typed queries close to SQL; migrations are plain SQL files in git. |
+| Validation | Zod 4 | Every request body is parsed before use. |
+| Sign-in | openid-client 6 (Entra ID), Argon2id (local) | Standard OIDC with PKCE; strong password hashing for the one local admin. |
+| Web | React 19, Vite, React Router, TanStack Query | Mainstream, fast builds, simple data fetching and caching. |
+| Styling | Plain CSS with tokens from BRANDING.md | No CSS framework to fight; light mode only. |
+| Fonts / icons | Inter (self-hosted), Material Icons Outlined (self-hosted) | No requests to Google; works behind a strict CSP. |
+
+## Repository layout
+
+```
+├─ install.sh                 One-line installer / updater (bootstrap)
+├─ deploy/
+│  ├─ tikklok.sh              Server management: install, update, backup, restore, ...
+│  ├─ tikklok.service         systemd unit (hardened)
+│  └─ tikklok-backup.{service,timer}
+├─ shared/src/                Shared by server and web
+│  ├─ permissions.ts          Permission catalog (single source of truth)
+│  ├─ roles.ts                Built-in roles
+│  └─ api-types.ts            Request/response shapes
+├─ server/
+│  ├─ src/
+│  │  ├─ index.ts             Start: migrate, sync built-in roles, listen
+│  │  ├─ app.ts               Fastify setup: security headers, CSRF, errors, static files
+│  │  ├─ cli.ts               Maintenance commands (migrate, reset-password, seed-demo, ...)
+│  │  ├─ config.ts            Bootstrap env (DB URL, encryption key, port)
+│  │  ├─ db/schema.ts         Database schema (Drizzle)
+│  │  ├─ auth/                Sessions, passwords, Entra ID, RBAC
+│  │  ├─ lib/                 Settings, audit, crypto, errors
+│  │  └─ routes/              setup, auth, admin (one file per area)
+│  └─ drizzle/                Generated SQL migrations (committed)
+├─ web/src/
+│  ├─ App.tsx                 Routes and guards
+│  ├─ components/             Layout (sidebar + phone bottom bar), UI primitives
+│  ├─ pages/                  One file per screen
+│  └─ lib/                    API client, auth hook, formatting
+├─ scripts/check-pii.mjs      Fails CI on real e-mail addresses or secrets
+└─ docs/                      This documentation
+```
+
+New features follow the same shape: a permission block in
+`shared/src/permissions.ts`, tables in `server/src/db/schema.ts` plus a
+generated migration, a route file in `server/src/routes/`, and pages in
+`web/src/pages/`.
+
+## Configuration: database first
+
+Only what is needed to reach the database is in a file:
+
+| Where | What |
+|---|---|
+| `/etc/tikklok/tikklok.env` (root:tikklok, 0640, written by the installer) | `DATABASE_URL`, `APP_ENCRYPTION_KEY`, `SETUP_TOKEN`, `PORT`, `TRUST_PROXY` |
+| `settings` table, managed in the UI | Public URL, organization name, Entra tenant ID, client ID, client secret (encrypted), auto-provisioning, default role, allowed domains, password sign-in on/off |
+
+Secrets in the database are encrypted with AES-256-GCM using
+`APP_ENCRYPTION_KEY`. A database dump alone therefore does not reveal the
+Entra client secret. Keep a copy of the key outside the server.
+
+## Authentication
+
+### First run
+
+1. The installer generates a random `SETUP_TOKEN` and prints it.
+2. While the `users` table is empty, the web app shows the setup page.
+   It asks for the setup token, organization name, public URL and the first
+   admin (name, e-mail, password ≥ 12 characters).
+3. The server creates the user with the built-in **Admin** role in a locked
+   transaction (two simultaneous setups cannot both succeed). Setup then closes
+   for good.
+
+The token matters because the setup page is reachable through the WAF before
+anyone has an account.
+
+### Microsoft Entra ID (everyone after the first admin)
+
+- The admin registers a single-tenant app in Entra ID (platform *Web*,
+  redirect URI `<public URL>/api/auth/entra/callback`), creates a client
+  secret, and enters tenant ID, client ID and secret under **Settings**.
+  **Test connection** requests an app-only token to prove the three values.
+- Flow: authorization code with PKCE, `state` and `nonce`. These travel in a
+  short-lived (10 min) encrypted, HttpOnly cookie scoped to `/api/auth/entra`.
+- The callback URL is rebuilt on the configured public URL, because behind the
+  Sophos the request arrives as plain HTTP.
+- After validating the ID token, the user is found by (tenant ID, object ID);
+  otherwise a pre-created user with the same e-mail address is linked; otherwise,
+  when auto-provisioning is on, a new user is created with the default role
+  (never Admin). Users from another tenant or a domain outside the allowed list
+  are refused.
+- Once Microsoft sign-in works, the admin can turn off password sign-in. If
+  Entra ever breaks: `sudo tikklok enable-local-login` on the server.
+
+### Sessions
+
+- A random 256-bit token in the cookie `tikklok_sid` (HttpOnly, Secure,
+  SameSite=Lax). Only its SHA-256 hash is stored in the `sessions` table.
+- Idle timeout 7 days, absolute lifetime 30 days: an employee on a phone stays
+  signed in, but not forever.
+- Turning off a user deletes all their sessions at once.
+
+### CSRF
+
+Every state-changing `/api/*` request must carry the header
+`X-Requested-With: tikklok`. Browsers cannot add a custom header to a
+cross-site request without a CORS preflight, and the server enables no CORS.
+Together with SameSite=Lax this blocks cross-site request forgery.
+
+## Authorization
+
+As described in [ROLES-PERMISSIONS.md](ROLES-PERMISSIONS.md):
+
+- Each function is its own permission (`<area>.<action>`); a role is a set of
+  checkboxes; users get roles directly or through groups.
+- Built-in roles **Admin**, **Employer**, **HR**, **Employee** are defined in
+  `shared/src/roles.ts` and rewritten to the database on every start. Copy one
+  to customize it.
+- Every route declares its permission (`requirePermission(...)`), and service
+  code checks again (`assertPermission(...)`). The UI only hides what a user
+  cannot use.
+- Effective permissions come from the database (cached 5 s, cleared on any
+  role change), never from the cookie.
+- No escalation, admin-only changes to admins, and "at least one active admin"
+  are enforced in `server/src/routes/admin.ts`, the last one inside the same
+  transaction as the change.
+
+The employee functions that every user has (own time clock, own leave) will be
+permissions in the built-in Employee role, so an organization can still turn
+them off per role.
+
+### Scope (planned)
+
+Employers and HR act on *other* people. Which people is a separate question
+from what they may do: groups will define the scope (all employees, or a team
+or location). See the roadmap.
+
+## Responsive design
+
+- **Employees** use phones and PCs equally. Below 768 px the sidebar becomes a
+  drawer and a bottom bar holds the main actions (time clock, leave, menu),
+  reachable with one thumb. Safe-area insets are respected for iPhones.
+- **Employers and HR** work mainly on a PC (tables, role editor), but their
+  own employee functions are the same pages and work the same on a phone.
+- A web app manifest allows "Add to Home Screen". There is no service worker
+  yet (no offline clocking); see the roadmap.
+
+## Security measures
+
+| Area | Measure |
+|---|---|
+| Transport | TLS on the Sophos XGS; app port reachable only from the XGS IP (ufw). |
+| Proxy headers | `TRUST_PROXY` lists the XGS IP; only it may set `X-Forwarded-For`, so rate limits and the audit log see the real client IP. |
+| Headers | Helmet: strict CSP (`default-src 'self'`, no inline scripts, `frame-ancestors 'none'`), HSTS, no-sniff, referrer policy. |
+| Passwords | Argon2id (19 MiB, t=2), min. 12 characters, constant-time failure path. |
+| Brute force | 10 attempts per minute per IP on login and setup (plus the Sophos WAF). |
+| Input | Zod validation on every body, query and parameter. |
+| Secrets | Encrypted at rest in the database; host secrets in a root-owned file; nothing in git. |
+| Audit | Sign-ins, failed sign-ins, user, role and settings changes (before/after, secrets redacted). |
+| Service | systemd hardening: own user, `ProtectSystem=strict`, no capabilities, private /tmp. |
+| Repository | `check-pii` and gitleaks in CI; demo data only on `example.test`. |
+
+## Data and time
+
+- All timestamps are `timestamptz` in UTC; the browser shows local time.
+  Time-clock rules (days, overtime, leave balances) will use the organization's
+  time zone (Europe/Brussels by default), stored in settings.
+- Migrations are forward-only and run on every start; `tikklok update` takes a
+  database backup first.
+
+## Install and update flow
+
+```
+curl … install.sh | sudo bash
+   │  apt: git, PostgreSQL, ufw;  NodeSource: Node 24
+   │  user tikklok, git clone → /opt/tikklok, /usr/local/bin/tikklok
+   ├─ not installed → deploy/tikklok.sh install
+   │     checkout newest vX.Y.Z tag → DB + role → /etc/tikklok/tikklok.env
+   │     → npm ci + build → systemd units → health check → print setup token
+   └─ installed     → deploy/tikklok.sh update
+         backup DB → git fetch → checkout newest tag
+         → run *the new version's* `apply`: npm ci + build → restart → health check
+         → on failure: check out the previous version again and restart
+```
+
+Releases are git tags `vX.Y.Z`. Set `TIKKLOK_CHANNEL=main` to follow the main
+branch instead (test servers).

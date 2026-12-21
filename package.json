@@ -1,0 +1,29 @@
+{
+  "name": "tikklok",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Time clock and leave requests for employees, employers and HR.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "workspaces": [
+    "shared",
+    "server",
+    "web"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "concurrently -n server,web -c teal,gray \"npm run dev -w server\" \"npm run dev -w web\"",
+    "build": "npm run build -w web && npm run build -w server",
+    "typecheck": "npm run typecheck -w shared && npm run typecheck -w server && npm run typecheck -w web",
+    "db:generate": "npm run db:generate -w server",
+    "seed:demo": "npm run seed:demo -w server",
+    "check:pii": "node scripts/check-pii.mjs",
+    "check": "npm run typecheck && npm run check:pii"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0",
+    "typescript": "^7.1.2"
+  }
+}
