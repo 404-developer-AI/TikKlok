@@ -26,6 +26,7 @@ Status: ✅ done · 🔨 in progress · ⏳ planned · ❓ to decide
 - ⏳ Scope: an employer or HR user acts on all employees or on the members of their groups
 - ⏳ Effective permissions on the user page, with where each comes from
 - ✅ Employees: import from Entra ID (Microsoft Graph), personal and administrative data, encrypted sensitive fields, counters, documents
+- ✅ English and Dutch user interface, chosen per user on the profile page
 - ✅ Equipment per employee, with equipment types and fields defined by the organization
 - ⏳ Employee self-service: an employee sees (and partly edits) their own data
 - ⏳ Organization settings: time zone (default Europe/Brussels), working week, public holidays
@@ -60,7 +61,6 @@ Status: ✅ done · 🔨 in progress · ⏳ planned · ❓ to decide
 
 ## Later / to decide ❓
 
-- ❓ Dutch user interface (BRANDING.md asks for English UI text; decide per organization)
 - ❓ Native app icon set (PNG) and push notifications
 - ❓ Two-factor authentication for the local admin account
 - ❓ Multi-organization hosting on one server

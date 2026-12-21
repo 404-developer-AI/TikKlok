@@ -93,7 +93,7 @@ Only the look is fixed here; how an app is built is up to that app.
 
 ## Tone
 
-- UI text in English: direct, calm, second person, honest about limits.
+- UI text in English and Dutch (each user picks one on their profile; English is the default): direct, calm, second person, honest about limits. Dutch is Belgian Dutch with "je".
 - No emoji, no exclamation marks, no superlatives, no fear-based wording.
 - Errors state the cause and the next step.
 - Relative times ("2 min ago") switch to an absolute date after 24 hours.

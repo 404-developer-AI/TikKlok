@@ -28,6 +28,7 @@ import {
 import { destroyUserSessions } from "../auth/session.js";
 import { db, schema, type Tx } from "../db/index.js";
 import { audit } from "../lib/audit.js";
+import { tr } from "../lib/messages.js";
 import { decrypt, encrypt } from "../lib/crypto.js";
 import { badRequest, conflict, forbidden, notFound } from "../lib/errors.js";
 import { getSetting, redirectUriFor, setSetting } from "../lib/settings.js";
@@ -49,18 +50,18 @@ async function rolePermissionMap(roleIds: string[]): Promise<Map<string, { built
 /** No escalation: an actor gives only roles whose permissions they hold; only admins give Admin. */
 export async function assertCanGiveRoles(actor: Access, roleIds: string[]): Promise<void> {
   const map = await rolePermissionMap(roleIds);
-  if (map.size !== new Set(roleIds).size) throw badRequest("One of the roles does not exist.");
+  if (map.size !== new Set(roleIds).size) throw badRequest("roleUnknown");
   for (const role of map.values()) {
-    if (role.builtInKey === "admin" && !actor.isAdmin) throw forbidden("Only an admin gives the Admin role.");
+    if (role.builtInKey === "admin" && !actor.isAdmin) throw forbidden("adminRoleOnlyByAdmin");
     for (const p of role.permissions) {
-      if (!actor.permissions.has(p)) throw forbidden("You cannot give a role with permissions you do not hold yourself.");
+      if (!actor.permissions.has(p)) throw forbidden("roleNotHeld");
     }
   }
 }
 
 async function assertAdminRemains(tx: Tx): Promise<void> {
   const ids = await activeAdminUserIds(tx);
-  if (ids.length === 0) throw conflict("This would leave no active admin. Give another user the Admin role first.", "last_admin");
+  if (ids.length === 0) throw conflict("lastAdmin", "last_admin");
 }
 
 function actorOf(req: FastifyRequest) {
@@ -141,12 +142,12 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
     const e = body.entra;
 
     if (e.enabled) {
-      if (!isGuid(e.tenantId)) throw badRequest("Tenant ID must be the directory (tenant) GUID from Entra ID.");
-      if (!isGuid(e.clientId)) throw badRequest("Client ID must be the application (client) GUID from Entra ID.");
-      if (!clientSecretEnc) throw badRequest("Enter the client secret.");
+      if (!isGuid(e.tenantId)) throw badRequest("tenantIdInvalid");
+      if (!isGuid(e.clientId)) throw badRequest("clientIdInvalid");
+      if (!clientSecretEnc) throw badRequest("clientSecretMissing");
     }
     if (!body.localLoginEnabled && !e.enabled) {
-      throw badRequest("Turn on Microsoft sign-in before you turn off password sign-in.");
+      throw badRequest("entraBeforePasswordOff");
     }
     const nextGeneral = { publicUrl: body.publicUrl.replace(/\/+$/, ""), organizationName: body.organizationName };
     const nextAuth = {
@@ -175,17 +176,17 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
   app.post("/api/admin/settings/test-entra", { preHandler: requirePermission("settings.manage") }, async (req) => {
     const body = TestEntraBody.parse(req.body);
     if (!isGuid(body.tenantId) || !isGuid(body.clientId)) {
-      return { ok: false, message: "Tenant ID and client ID must both be GUIDs." };
+      return { ok: false, message: tr(req, "testGuids") };
     }
     const auth = await getSetting("auth");
     const secret = body.clientSecret?.trim() || (auth.entra.clientSecretEnc ? decrypt(auth.entra.clientSecretEnc) : "");
-    if (!secret) return { ok: false, message: "Enter the client secret." };
+    if (!secret) return { ok: false, message: tr(req, "clientSecretMissing") };
     try {
       await testCredentials(body.tenantId, body.clientId, secret);
-      return { ok: true, message: "Microsoft accepted the tenant, client ID and secret." };
+      return { ok: true, message: tr(req, "testOk") };
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      return { ok: false, message: `Microsoft refused the request: ${message}` };
+      return { ok: false, message: tr(req, "testRefused", { message }) };
     }
   });
 
@@ -214,12 +215,12 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
     const { id } = IdParams.parse(req.params);
     const body = UserPatchBody.parse(req.body);
     const [target] = await db.select().from(schema.users).where(eq(schema.users.id, id));
-    if (!target) throw notFound("User not found.");
+    if (!target) throw notFound("userNotFound");
 
     const actorAccess = await getAccess(actor.id);
     const targetAccess = await getAccess(id);
-    if (targetAccess.isAdmin && !actorAccess.isAdmin) throw forbidden("Only an admin changes an admin.");
-    if (body.isActive === false && id === actor.id) throw badRequest("You cannot turn off your own account.");
+    if (targetAccess.isAdmin && !actorAccess.isAdmin) throw forbidden("adminOnlyChangesAdmin");
+    if (body.isActive === false && id === actor.id) throw badRequest("cannotTurnOffSelf");
 
     const before = await db.select({ roleId: schema.userRoles.roleId }).from(schema.userRoles).where(eq(schema.userRoles.userId, id));
     const oldRoleIds = before.map((r) => r.roleId);
@@ -232,7 +233,7 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
       await assertCanGiveRoles(actorAccess, added);
       const removedMap = await rolePermissionMap(removed);
       if ([...removedMap.values()].some((r) => r.builtInKey === "admin") && !actorAccess.isAdmin) {
-        throw forbidden("Only an admin removes the Admin role.");
+        throw forbidden("adminRoleOnlyRemovedByAdmin");
       }
     }
 
@@ -291,12 +292,12 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
 
   async function validateRolePermissions(actorId: string, permissions: string[], previous: string[] = []) {
     const unknown = permissions.filter((p) => !isPermissionKey(p));
-    if (unknown.length) throw badRequest(`Unknown permissions: ${unknown.join(", ")}`);
+    if (unknown.length) throw badRequest("unknownPermissions", { list: unknown.join(", ") });
     const broken = missingRequirements(permissions);
-    if (broken.length) throw badRequest(`These permissions need another permission turned on as well: ${broken.join(", ")}`);
+    if (broken.length) throw badRequest("permissionsNeedOthers", { list: broken.join(", ") });
     const access = await getAccess(actorId);
     for (const p of new Set([...permissions, ...previous])) {
-      if (!access.permissions.has(p)) throw forbidden("You cannot create or change a role with permissions you do not hold.");
+      if (!access.permissions.has(p)) throw forbidden("roleWithUnheldPermissions");
     }
   }
 
@@ -307,7 +308,7 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
     const permissions = [...new Set(body.permissions)];
     await validateRolePermissions(actor.id, permissions);
     const [nameTaken] = await db.select({ id: schema.roles.id }).from(schema.roles).where(eq(schema.roles.name, body.name));
-    if (nameTaken) throw conflict("A role with this name already exists.");
+    if (nameTaken) throw conflict("roleNameTaken");
     const id = await db.transaction(async (tx) => {
       const [role] = await tx.insert(schema.roles).values({ name: body.name, description: body.description }).returning({ id: schema.roles.id });
       if (permissions.length) await tx.insert(schema.rolePermissions).values(permissions.map((permission) => ({ roleId: role!.id, permission })));
@@ -323,8 +324,8 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
     const { id } = IdParams.parse(req.params);
     const body = RoleBody.parse(req.body);
     const [role] = await db.select().from(schema.roles).where(eq(schema.roles.id, id));
-    if (!role) throw notFound("Role not found.");
-    if (role.builtInKey) throw badRequest("Built-in roles cannot be changed. Copy the role instead.");
+    if (!role) throw notFound("roleNotFound");
+    if (role.builtInKey) throw badRequest("builtInRoleNoChange");
     const old = (await db.select().from(schema.rolePermissions).where(eq(schema.rolePermissions.roleId, id))).map((p) => p.permission);
     const permissions = [...new Set(body.permissions)];
     await validateRolePermissions(actor.id, permissions, old.filter(isPermissionKey));
@@ -332,7 +333,7 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
       .select({ id: schema.roles.id })
       .from(schema.roles)
       .where(and(eq(schema.roles.name, body.name), sql`${schema.roles.id} <> ${id}`));
-    if (nameTaken) throw conflict("A role with this name already exists.");
+    if (nameTaken) throw conflict("roleNameTaken");
     await db.transaction(async (tx) => {
       await tx.update(schema.roles).set({ name: body.name, description: body.description }).where(eq(schema.roles.id, id));
       await tx.delete(schema.rolePermissions).where(eq(schema.rolePermissions.roleId, id));
@@ -351,12 +352,12 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
     await assertPermission(actor.id, "roles.manage");
     const { id } = IdParams.parse(req.params);
     const [role] = await db.select().from(schema.roles).where(eq(schema.roles.id, id));
-    if (!role) throw notFound("Role not found.");
-    if (role.builtInKey) throw badRequest("Built-in roles cannot be deleted.");
+    if (!role) throw notFound("roleNotFound");
+    if (role.builtInKey) throw badRequest("builtInRoleNoDelete");
     const old = (await db.select().from(schema.rolePermissions).where(eq(schema.rolePermissions.roleId, id))).map((p) => p.permission);
     await validateRolePermissions(actor.id, [], old.filter(isPermissionKey));
     const [inUse] = await db.select({ n: count() }).from(schema.userRoles).where(eq(schema.userRoles.roleId, id));
-    if ((inUse?.n ?? 0) > 0) throw conflict("Remove this role from its users first.");
+    if ((inUse?.n ?? 0) > 0) throw conflict("roleInUse");
     await db.delete(schema.roles).where(eq(schema.roles.id, id));
     clearAccessCache();
     await audit(req, "role.deleted", { type: "role", id }, { name: role.name, permissions: old });

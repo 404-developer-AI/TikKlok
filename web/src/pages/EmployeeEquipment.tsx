@@ -1,9 +1,76 @@
-import type { EquipmentField, EquipmentFileDto, EquipmentItemDto, EquipmentTypeDto, EquipmentValue } from "@tikklok/shared";
+import {
+  defineMessages,
+  type EquipmentField,
+  type EquipmentFileDto,
+  type EquipmentItemDto,
+  type EquipmentTypeDto,
+  type EquipmentValue,
+} from "@tikklok/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { Link } from "react-router";
 import { Alert, Dialog, Field, Icon } from "../components/ui";
+import { useT } from "../i18n";
+import { common } from "../i18n/common";
 import { api, errorMessage } from "../lib/api";
+import { useFormat } from "../lib/format";
+
+const messages = defineMessages({
+  en: {
+    title: "Equipment",
+    intro: "What this employee has in use, such as a car, phone, laptop or work clothing.",
+    addEquipment: "Add equipment",
+    noneInUse: "No equipment in use.",
+    returned: "Returned",
+    noTypes: "There are no equipment types yet.",
+    createTypeFirst: "Create one first.",
+    askAdmin: "Ask an admin to create one.",
+    missingType: "Missing a type or a field? Change them under",
+    equipmentTypes: "Equipment types",
+    since: "since {date}",
+    returnedOnDate: "returned {date}",
+    editItem: "Edit {name}",
+    addItem: "Add {type}",
+    confirmDelete: "Delete this item and its files? Use a return date to keep its history.",
+    savedAddFiles: "Saved. You can add files now.",
+    handedOutOn: "Handed out on",
+    returnedOn: "Returned on",
+    returnedHint: "Fill in when the employee gives it back.",
+    notes: "Notes",
+    saveFirst: "Save first, then add files.",
+    deleteFile: "Delete file",
+    deleteFileLabel: "Delete {name}",
+    addFile: "Add file",
+  },
+  nl: {
+    title: "Materiaal",
+    intro: "Wat deze werknemer in gebruik heeft, zoals een auto, gsm, laptop of werkkleding.",
+    addEquipment: "Materiaal toevoegen",
+    noneInUse: "Geen materiaal in gebruik.",
+    returned: "Teruggegeven",
+    noTypes: "Er zijn nog geen materiaaltypes.",
+    createTypeFirst: "Maak er eerst een aan.",
+    askAdmin: "Vraag een admin om er een aan te maken.",
+    missingType: "Ontbreekt er een type of een veld? Pas ze aan onder",
+    equipmentTypes: "Materiaaltypes",
+    since: "sinds {date}",
+    returnedOnDate: "teruggegeven {date}",
+    editItem: "{name} bewerken",
+    addItem: "{type} toevoegen",
+    confirmDelete: "Dit item en de bestanden verwijderen? Vul een teruggavedatum in om de geschiedenis te bewaren.",
+    savedAddFiles: "Opgeslagen. Je kan nu bestanden toevoegen.",
+    handedOutOn: "Uitgegeven op",
+    returnedOn: "Teruggegeven op",
+    returnedHint: "Vul in wanneer de werknemer het teruggeeft.",
+    notes: "Notities",
+    saveFirst: "Sla eerst op en voeg dan bestanden toe.",
+    deleteFile: "Bestand verwijderen",
+    deleteFileLabel: "{name} verwijderen",
+    addFile: "Bestand toevoegen",
+  },
+});
+
+type Format = ReturnType<typeof useFormat>;
 
 function formatSize(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
@@ -11,16 +78,10 @@ function formatSize(bytes: number) {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
-function formatDate(v: string | null) {
-  if (!v) return "";
-  const [y, m, d] = v.split("-");
-  return `${d}/${m}/${y}`;
-}
-
-function show(field: EquipmentField, v: EquipmentValue | undefined): string {
+function show(f: Format, field: EquipmentField, v: EquipmentValue | undefined): string {
   if (v === null || v === undefined || v === "") return "";
-  if (field.kind === "date") return formatDate(String(v));
-  if (field.kind === "number") return Number(v).toLocaleString();
+  if (field.kind === "date") return f.date(String(v));
+  if (field.kind === "number") return f.number(Number(v));
   return String(v);
 }
 
@@ -34,6 +95,8 @@ function titleOf(item: EquipmentItemDto, type: EquipmentTypeDto | undefined): st
 }
 
 export function EquipmentSection({ employeeId, canManage, canManageTypes }: { employeeId: string; canManage: boolean; canManageTypes: boolean }) {
+  const t = useT(messages);
+  const c = useT(common);
   const items = useQuery({
     queryKey: ["equipment", employeeId],
     queryFn: () => api.get<EquipmentItemDto[]>(`/api/employees/${employeeId}/equipment`),
@@ -42,10 +105,10 @@ export function EquipmentSection({ employeeId, canManage, canManageTypes }: { em
   const [editing, setEditing] = useState<{ item: EquipmentItemDto | null; type: EquipmentTypeDto } | null>(null);
   const [choosing, setChoosing] = useState(false);
 
-  const typeOf = (id: string) => types.data?.find((t) => t.id === id);
+  const typeOf = (id: string) => types.data?.find((x) => x.id === id);
   const inUse = items.data?.filter((i) => !i.returnedOn) ?? [];
   const returned = items.data?.filter((i) => i.returnedOn) ?? [];
-  const activeTypes = types.data?.filter((t) => t.active) ?? [];
+  const activeTypes = types.data?.filter((x) => x.active) ?? [];
 
   const card = (item: EquipmentItemDto) => {
     const type = typeOf(item.typeId);
@@ -64,27 +127,27 @@ export function EquipmentSection({ employeeId, canManage, canManageTypes }: { em
     <>
       <div className="card-header">
         <div>
-          <h5 style={{ margin: 0 }}>Equipment</h5>
-          <div className="muted small">What this employee has in use, such as a car, phone, laptop or work clothing.</div>
+          <h5 style={{ margin: 0 }}>{t("title")}</h5>
+          <div className="muted small">{t("intro")}</div>
         </div>
         {canManage && (
           <button className="btn btn-secondary" onClick={() => setChoosing(true)} disabled={!types.data}>
             <Icon name="add" />
-            Add equipment
+            {t("addEquipment")}
           </button>
         )}
       </div>
       {(items.error || types.error) && <Alert kind="error">{errorMessage(items.error ?? types.error)}</Alert>}
       {items.isLoading || types.isLoading ? (
-        <div className="muted">Loading…</div>
+        <div className="muted">{c("loading")}</div>
       ) : (
         <>
-          {inUse.length === 0 && <div className="empty equipment-empty">No equipment in use.</div>}
+          {inUse.length === 0 && <div className="empty equipment-empty">{t("noneInUse")}</div>}
           <div className="equipment-list">{inUse.map(card)}</div>
           {returned.length > 0 && (
             <>
               <div className="section-title" style={{ marginTop: 20 }}>
-                Returned
+                {t("returned")}
               </div>
               <div className="equipment-list">{returned.map(card)}</div>
             </>
@@ -94,18 +157,18 @@ export function EquipmentSection({ employeeId, canManage, canManageTypes }: { em
 
       {choosing && (
         <Dialog
-          title="Add equipment"
+          title={t("addEquipment")}
           onClose={() => setChoosing(false)}
           footer={
             <button className="btn btn-secondary" onClick={() => setChoosing(false)}>
-              Cancel
+              {c("cancel")}
             </button>
           }
         >
           {activeTypes.length === 0 ? (
             <Alert kind="info">
-              There are no equipment types yet.{" "}
-              {canManageTypes ? <Link to="/admin/equipment-types">Create one first.</Link> : "Ask an admin to create one."}
+              {t("noTypes")}{" "}
+              {canManageTypes ? <Link to="/admin/equipment-types">{t("createTypeFirst")}</Link> : t("askAdmin")}
             </Alert>
           ) : (
             <div className="type-picker">
@@ -126,7 +189,7 @@ export function EquipmentSection({ employeeId, canManage, canManageTypes }: { em
           )}
           {canManageTypes && activeTypes.length > 0 && (
             <div className="caption" style={{ marginTop: 12 }}>
-              Missing a type or a field? Change them under <Link to="/admin/equipment-types">Equipment types</Link>.
+              {t("missingType")} <Link to="/admin/equipment-types">{t("equipmentTypes")}</Link>.
             </div>
           )}
         </Dialog>
@@ -148,9 +211,12 @@ function EquipmentCard({
   employeeId: string;
   onEdit?: () => void;
 }) {
+  const t = useT(messages);
+  const c = useT(common);
+  const fmt = useFormat();
   const fields = type?.fields ?? [];
   const base = `/api/employees/${employeeId}/equipment/${item.id}/files`;
-  const filled = fields.filter((f) => (f.kind === "files" ? item.files.some((x) => x.fieldId === f.id) : show(f, item.values[f.id]) !== ""));
+  const filled = fields.filter((f) => (f.kind === "files" ? item.files.some((x) => x.fieldId === f.id) : show(fmt, f, item.values[f.id]) !== ""));
   return (
     <div className={`equipment-card ${item.returnedOn ? "is-returned" : ""}`}>
       <div className="equipment-card-head">
@@ -161,12 +227,12 @@ function EquipmentCard({
           <div className="equipment-title">{titleOf(item, type)}</div>
           <div className="caption">
             {item.typeName}
-            {item.handedOutOn && ` · since ${formatDate(item.handedOutOn)}`}
-            {item.returnedOn && ` · returned ${formatDate(item.returnedOn)}`}
+            {item.handedOutOn && ` · ${t("since", { date: fmt.date(item.handedOutOn) })}`}
+            {item.returnedOn && ` · ${t("returnedOnDate", { date: fmt.date(item.returnedOn) })}`}
           </div>
         </div>
         {onEdit && (
-          <button className="btn btn-ghost" onClick={onEdit} title="Edit" aria-label={`Edit ${titleOf(item, type)}`}>
+          <button className="btn btn-ghost" onClick={onEdit} title={c("edit")} aria-label={t("editItem", { name: titleOf(item, type) })}>
             <Icon name="edit" />
           </button>
         )}
@@ -189,7 +255,7 @@ function EquipmentCard({
                       ))}
                   </div>
                 ) : (
-                  <span style={{ whiteSpace: f.kind === "longtext" ? "pre-wrap" : undefined }}>{show(f, item.values[f.id])}</span>
+                  <span style={{ whiteSpace: f.kind === "longtext" ? "pre-wrap" : undefined }}>{show(fmt, f, item.values[f.id])}</span>
                 )}
               </dd>
             </div>
@@ -212,6 +278,8 @@ function ItemDialog({
   item: EquipmentItemDto | null;
   onClose: () => void;
 }) {
+  const t = useT(messages);
+  const c = useT(common);
   const queryClient = useQueryClient();
   const [item, setItem] = useState(initial);
   const [values, setValues] = useState<Record<string, string>>(() =>
@@ -251,7 +319,7 @@ function ItemDialog({
       if (type.fields.some((f) => f.kind === "files")) {
         // Stay open so files such as invoices can be added to the new item.
         setItem(created);
-        setNotice("Saved. You can add files now.");
+        setNotice(t("savedAddFiles"));
         setBusy(false);
       } else {
         onClose();
@@ -277,33 +345,33 @@ function ItemDialog({
 
   return (
     <Dialog
-      title={item ? `${type.name}` : `Add ${type.name.toLowerCase()}`}
+      title={item ? type.name : t("addItem", { type: type.name })}
       onClose={onClose}
       footer={
         confirmDelete ? (
           <>
-            <span className="error-text">Delete this item and its files? Use a return date to keep its history.</span>
+            <span className="error-text">{t("confirmDelete")}</span>
             <span className="spacer" />
             <button className="btn btn-secondary" onClick={() => setConfirmDelete(false)}>
-              Keep
+              {c("keep")}
             </button>
             <button className="btn btn-danger" disabled={busy} onClick={remove}>
-              Delete
+              {c("delete")}
             </button>
           </>
         ) : (
           <>
             {item && (
               <button className="btn btn-danger" disabled={busy} onClick={() => setConfirmDelete(true)}>
-                Delete
+                {c("delete")}
               </button>
             )}
             <span className="spacer" />
             <button className="btn btn-secondary" onClick={onClose}>
-              {notice ? "Close" : "Cancel"}
+              {notice ? c("close") : c("cancel")}
             </button>
             <button className="btn btn-primary" disabled={busy || missing.length > 0} onClick={save}>
-              {busy ? "Saving…" : "Save"}
+              {busy ? c("saving") : c("save")}
             </button>
           </>
         )
@@ -344,14 +412,14 @@ function ItemDialog({
             </Field>
           );
         })}
-        <Field label="Handed out on" htmlFor="eq-out">
+        <Field label={t("handedOutOn")} htmlFor="eq-out">
           <input id="eq-out" className="input" type="date" value={handedOutOn} onChange={(e) => setHandedOutOn(e.target.value)} />
         </Field>
-        <Field label="Returned on" htmlFor="eq-back" hint="Fill in when the employee gives it back.">
+        <Field label={t("returnedOn")} htmlFor="eq-back" hint={t("returnedHint")}>
           <input id="eq-back" className="input" type="date" value={returnedOn} onChange={(e) => setReturnedOn(e.target.value)} />
         </Field>
         <div style={{ gridColumn: "1 / -1" }}>
-          <Field label="Notes" htmlFor="eq-notes">
+          <Field label={t("notes")} htmlFor="eq-notes">
             <textarea id="eq-notes" className="input" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
           </Field>
         </div>
@@ -371,6 +439,8 @@ function FilesField({
   field: EquipmentField;
   onChanged: (files: EquipmentFileDto[]) => void;
 }) {
+  const t = useT(messages);
+  const c = useT(common);
   const queryClient = useQueryClient();
   const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -418,7 +488,7 @@ function FilesField({
   return (
     <Field label={field.label}>
       {!item ? (
-        <div className="caption">Save first, then add files.</div>
+        <div className="caption">{t("saveFirst")}</div>
       ) : (
         <>
           {files.map((f) => (
@@ -432,14 +502,14 @@ function FilesField({
               {confirmId === f.id ? (
                 <>
                   <button className="btn btn-secondary" onClick={() => setConfirmId(null)}>
-                    Keep
+                    {c("keep")}
                   </button>
                   <button className="btn btn-danger" onClick={() => remove(f)}>
-                    Delete file
+                    {t("deleteFile")}
                   </button>
                 </>
               ) : (
-                <button className="btn btn-ghost" onClick={() => setConfirmId(f.id)} title="Delete" aria-label={`Delete ${f.fileName}`}>
+                <button className="btn btn-ghost" onClick={() => setConfirmId(f.id)} title={c("delete")} aria-label={t("deleteFileLabel", { name: f.fileName })}>
                   <Icon name="delete_outline" />
                 </button>
               )}
@@ -457,9 +527,9 @@ function FilesField({
           <div className="row">
             <button className="btn btn-secondary" disabled={busy} onClick={() => fileRef.current?.click()}>
               <Icon name="upload_file" />
-              {busy ? "Uploading…" : "Add file"}
+              {busy ? c("uploading") : t("addFile")}
             </button>
-            <span className="caption">Max. 15 MB per file.</span>
+            <span className="caption">{c("maxFileSize")}</span>
           </div>
           {error && <div className="error-text">{error}</div>}
         </>

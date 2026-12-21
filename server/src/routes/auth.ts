@@ -1,4 +1,4 @@
-import type { MeResponse, ProvidersResponse } from "@tikklok/shared";
+import { UI_LANGUAGES, type MeResponse, type ProvidersResponse, type UiLanguage } from "@tikklok/shared";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import type { FastifyPluginAsync, FastifyReply } from "fastify";
 import { z } from "zod";
@@ -16,6 +16,10 @@ import { needsSetup } from "./setup.js";
 
 const FLOW_COOKIE = "tikklok_oidc";
 const FLOW_PATH = "/api/auth/entra";
+
+const LanguageBody = z.object({
+  language: z.enum(UI_LANGUAGES.map((l) => l.value) as [UiLanguage, ...UiLanguage[]], "pickFromList"),
+});
 
 const LoginBody = z.object({
   email: z.string().trim().min(1).max(200),
@@ -45,7 +49,7 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
       const body = LoginBody.parse(req.body);
       const auth = await getSetting("auth");
       if (!auth.localLoginEnabled) {
-        throw new HttpError(403, "local_disabled", "Sign-in with a password is turned off. Use Sign in with Microsoft.");
+        throw new HttpError(403, "local_disabled", "localDisabled");
       }
       const [user] = await db
         .select()
@@ -54,9 +58,9 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
       const ok = await verifyPassword(user?.passwordHash, body.password);
       if (!user || !ok) {
         await audit(req, "auth.login_failed", null, { email: body.email.toLowerCase(), method: "local" }, null);
-        throw unauthorized("The e-mail address or password is not correct.");
+        throw unauthorized("wrongCredentials");
       }
-      if (!user.isActive) throw new HttpError(403, "inactive", "This account is turned off. Contact your administrator.");
+      if (!user.isActive) throw new HttpError(403, "inactive", "accountOff");
       await createSession(req, reply, user.id, "local");
       await audit(req, "auth.login", { type: "user", id: user.id }, { method: "local" }, user.id);
       return { ok: true };
@@ -73,11 +77,22 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
     const user = req.user!;
     const [access, general] = await Promise.all([getAccess(user.id), getSetting("general")]);
     return {
-      user: { id: user.id, email: user.email, displayName: user.displayName, authMethod: user.authMethod },
+      user: { id: user.id, email: user.email, displayName: user.displayName, authMethod: user.authMethod, language: user.language },
       permissions: [...access.permissions].sort(),
       isAdmin: access.isAdmin,
       organizationName: general.organizationName,
     };
+  });
+
+  // Every signed-in user chooses their own UI language; no permission needed.
+  app.put("/api/auth/me/language", { preHandler: requireAuth }, async (req) => {
+    const { language } = LanguageBody.parse(req.body);
+    const before = req.user!.language;
+    if (before !== language) {
+      await db.update(schema.users).set({ uiLanguage: language, updatedAt: new Date() }).where(eq(schema.users.id, req.user!.id));
+      await audit(req, "user.language_changed", { type: "user", id: req.user!.id }, { before: { language: before }, after: { language } });
+    }
+    return { ok: true, language };
   });
 
   // --- Microsoft Entra ID -------------------------------------------------

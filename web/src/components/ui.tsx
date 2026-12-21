@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { useT } from "../i18n";
+import { common } from "../i18n/common";
 
 export function Icon({ name, className }: { name: string; className?: string }) {
   return (
@@ -39,7 +41,8 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
 }
 
 export function Loading() {
-  return <div className="center-screen">Loading…</div>;
+  const t = useT(common);
+  return <div className="center-screen">{t("loading")}</div>;
 }
 
 export function Field({

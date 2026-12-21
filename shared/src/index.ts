@@ -3,3 +3,4 @@ export * from "./roles.js";
 export * from "./api-types.js";
 export * from "./employees.js";
 export * from "./equipment.js";
+export * from "./i18n.js";

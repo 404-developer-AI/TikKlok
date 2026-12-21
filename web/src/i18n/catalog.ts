@@ -1,0 +1,181 @@
+/**
+ * Translations of the lists defined in @tikklok/shared (permissions, built-in
+ * roles, option lists, counters, equipment field kinds and icons). The shared
+ * lists hold the English text; Dutch lives here. The maps are typed on the
+ * shared keys, so a new permission or option without a Dutch text is a type
+ * error.
+ */
+import {
+  COUNTER_TYPES,
+  COUNTER_UNITS,
+  EMPLOYMENT_TYPES,
+  EQUIPMENT_FIELD_KINDS,
+  EQUIPMENT_ICONS,
+  GENDERS,
+  LANGUAGES,
+  MARITAL_STATUSES,
+  PERMISSIONS,
+  type BuiltInRoleKey,
+  type CounterTypeKey,
+  type PermissionKey,
+} from "@tikklok/shared";
+import { useLanguage } from "./index";
+
+type Values<L extends readonly { value: string }[]> = L[number]["value"];
+
+const PERMISSIONS_NL: Record<PermissionKey, { label: string; description: string }> = {
+  "employees.view": {
+    label: "Werknemers bekijken",
+    description: "De werknemerslijst, persoonlijke en administratieve gegevens (zonder gevoelige velden) en tellers.",
+  },
+  "employees.edit": { label: "Werknemers bewerken", description: "Persoonlijke en administratieve gegevens wijzigen." },
+  "employees.sensitive": {
+    label: "Gevoelige gegevens",
+    description: "Rijksregisternummer, identiteitskaartnummer en bankrekening bekijken en wijzigen.",
+  },
+  "employees.import": {
+    label: "Werknemers importeren",
+    description: "Mensen importeren uit Microsoft Entra ID. Geïmporteerde mensen krijgen toegang met de rollen die je kiest.",
+  },
+  "employees.counters": {
+    label: "Startsaldo van tellers instellen",
+    description: "Het startsaldo van de tellers van een werknemer instellen aan het begin van het jaar.",
+  },
+  "employees.documents.view": { label: "Documenten bekijken", description: "De documenten van een werknemer bekijken en downloaden." },
+  "employees.documents.manage": { label: "Documenten beheren", description: "Documenten van een werknemer uploaden en verwijderen." },
+  "equipment.view": {
+    label: "Materiaal bekijken",
+    description: "Het materiaal dat een werknemer in gebruik heeft of teruggaf, met de bestanden.",
+  },
+  "equipment.manage": {
+    label: "Materiaal beheren",
+    description: "Materiaal van een werknemer uitgeven, wijzigen en terugnemen, en bestanden zoals facturen uploaden.",
+  },
+  "equipment.types": {
+    label: "Materiaaltypes beheren",
+    description: "Materiaaltypes (auto, gsm, ...) aanmaken en hun velden kiezen.",
+  },
+  "users.view": { label: "Gebruikers bekijken", description: "De gebruikerslijst en de rollen van elke gebruiker." },
+  "users.manage": { label: "Gebruikers beheren", description: "Gebruikers rollen geven en hun toegang aan- of uitzetten." },
+  "roles.manage": { label: "Rollen beheren", description: "Eigen rollen aanmaken, wijzigen en verwijderen." },
+  "audit.view": { label: "Auditlog bekijken", description: "Wie wat deed en wanneer." },
+  "settings.manage": { label: "Instellingen beheren", description: "Organisatiegegevens en aanmelden met Microsoft Entra ID." },
+};
+
+type PermissionGroup = (typeof PERMISSIONS)[number]["group"];
+const GROUPS_NL: Record<PermissionGroup, string> = {
+  Employees: "Werknemers",
+  Administration: "Beheer",
+};
+
+const ROLES_NL: Record<BuiltInRoleKey, { name: string; description: string }> = {
+  admin: { name: "Admin", description: "Elke permissie, ook instellingen en rollen." },
+  employer: { name: "Werkgever", description: "Leidt het bedrijf: ziet alle werknemers en keurt hun aanvragen goed." },
+  hr: { name: "HR", description: "Doet de personeelsadministratie voor alle werknemers." },
+  employee: { name: "Werknemer", description: "Eigen tijdsregistratie, eigen verlofaanvragen en eigen profiel." },
+};
+
+const OPTIONS_NL = {
+  employmentType: {
+    permanent: "Vaste werknemer",
+    fixed_term: "Werknemer met contract van bepaalde duur",
+    student: "Student",
+    interim: "Uitzendkracht",
+    intern: "Stagiair",
+    self_employed: "Zelfstandige",
+    other: "Andere",
+  } satisfies Record<Values<typeof EMPLOYMENT_TYPES>, string>,
+  language: { nl: "Nederlands", fr: "Frans", de: "Duits", en: "Engels" } satisfies Record<Values<typeof LANGUAGES>, string>,
+  gender: { female: "Vrouw", male: "Man", x: "X" } satisfies Record<Values<typeof GENDERS>, string>,
+  maritalStatus: {
+    single: "Alleenstaand",
+    married: "Gehuwd",
+    cohabiting: "Wettelijk samenwonend",
+    divorced: "Gescheiden",
+    widowed: "Weduwe of weduwnaar",
+  } satisfies Record<Values<typeof MARITAL_STATUSES>, string>,
+  counterUnit: { hours: "Uren", days: "Dagen" } satisfies Record<Values<typeof COUNTER_UNITS>, string>,
+  equipmentFieldKind: {
+    text: "Tekst",
+    longtext: "Lange tekst",
+    number: "Getal",
+    date: "Datum",
+    files: "Bestanden",
+  } satisfies Record<Values<typeof EQUIPMENT_FIELD_KINDS>, string>,
+  equipmentIcon: {
+    directions_car: "Auto",
+    smartphone: "Gsm",
+    laptop: "Laptop",
+    tablet: "Tablet",
+    headset_mic: "Headset",
+    checkroom: "Kleding",
+    construction: "Gereedschap",
+    key: "Sleutel",
+    credit_card: "Kaart",
+    devices: "Toestel",
+    inventory_2: "Andere",
+  } satisfies Record<Values<typeof EQUIPMENT_ICONS>, string>,
+};
+
+const OPTION_LISTS = {
+  employmentType: EMPLOYMENT_TYPES,
+  language: LANGUAGES,
+  gender: GENDERS,
+  maritalStatus: MARITAL_STATUSES,
+  counterUnit: COUNTER_UNITS,
+  equipmentFieldKind: EQUIPMENT_FIELD_KINDS,
+  equipmentIcon: EQUIPMENT_ICONS,
+} as const;
+
+export type OptionList = keyof typeof OPTION_LISTS;
+
+const COUNTERS_NL: Record<CounterTypeKey, string> = {
+  statutory_holiday: "Wettelijke vakantie",
+  carried_holiday_y1: "Overgedragen wettelijke vakantie na schorsing (jaar −1)",
+  carried_holiday_y2: "Overgedragen wettelijke vakantie na schorsing (jaar −2)",
+  paid_public_holiday: "Betaalde feestdag",
+  paid_compensatory_rest: "Betaalde inhaalrust",
+  short_leave: "Klein verlet",
+  family_leave: "Familiaal verlof",
+  paternity_leave: "Vaderschapsverlof (RIZIV)",
+  authorized_absence: "Toegestane afwezigheid",
+  unauthorized_absence: "Ongewettigde afwezigheid",
+  sickness: "Ziekte",
+  work_accident: "Arbeidsongeval",
+};
+
+/** Translated labels of the shared lists, in the current language. */
+export function useCatalog() {
+  const nl = useLanguage() === "nl";
+  return {
+    permission(key: string): { label: string; description: string } {
+      const p = PERMISSIONS.find((x) => x.key === key);
+      if (!p) return { label: key, description: "" };
+      return nl ? PERMISSIONS_NL[p.key] : { label: p.label, description: p.description };
+    },
+    group(group: string): string {
+      return nl ? (GROUPS_NL[group as PermissionGroup] ?? group) : group;
+    },
+    /** Name and description of a role; built-in roles are translated, custom roles keep what the admin typed. */
+    role(r: { builtInKey: string | null; name: string; description?: string | null }): { name: string; description: string } {
+      const builtIn = nl && r.builtInKey ? ROLES_NL[r.builtInKey as BuiltInRoleKey] : undefined;
+      return builtIn ?? { name: r.name, description: r.description ?? "" };
+    },
+    /** Options for a <select>, translated. */
+    options(list: OptionList): { value: string; label: string }[] {
+      const map = OPTIONS_NL[list] as Record<string, string>;
+      return OPTION_LISTS[list].map((o) => ({ value: o.value, label: nl ? (map[o.value] ?? o.label) : o.label }));
+    },
+    /** The label of one option, or "—" when empty or unknown. */
+    option(list: OptionList, value: string | null | undefined): string {
+      const o = OPTION_LISTS[list].find((x) => x.value === value);
+      if (!o) return "—";
+      return nl ? ((OPTIONS_NL[list] as Record<string, string>)[o.value] ?? o.label) : o.label;
+    },
+    counter(key: string, fallback: string): string {
+      const c = COUNTER_TYPES.find((x) => x.key === key);
+      if (!c) return fallback;
+      return nl ? COUNTERS_NL[c.key] : c.label;
+    },
+  };
+}

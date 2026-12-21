@@ -1,12 +1,42 @@
-import type { AuditEntryDto } from "@tikklok/shared";
+import { defineMessages, type AuditEntryDto } from "@tikklok/shared";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Alert, Loading, PageHeader } from "../components/ui";
 import { api, errorMessage } from "../lib/api";
-import { formatWhen } from "../lib/format";
+import { useT } from "../i18n";
+import { common } from "../i18n/common";
+import { useFormat } from "../lib/format";
+
+const messages = defineMessages({
+  en: {
+    title: "Audit log",
+    subtitle: "Who did what and when. Entries cannot be changed or deleted in the app.",
+    when: "When",
+    who: "Who",
+    action: "Action",
+    target: "Target",
+    ip: "IP",
+    empty: "No entries yet.",
+    older: "Load older entries",
+  },
+  nl: {
+    title: "Auditlog",
+    subtitle: "Wie wat deed en wanneer. Regels kunnen in de app niet gewijzigd of verwijderd worden.",
+    when: "Wanneer",
+    who: "Wie",
+    action: "Actie",
+    target: "Doel",
+    ip: "IP",
+    empty: "Nog geen regels.",
+    older: "Oudere regels laden",
+  },
+});
 
 const PAGE = 50;
 
 export function AuditPage() {
+  const t = useT(messages);
+  const c = useT(common);
+  const f = useFormat();
   const q = useInfiniteQuery({
     queryKey: ["audit"],
     initialPageParam: 0,
@@ -20,24 +50,24 @@ export function AuditPage() {
 
   return (
     <>
-      <PageHeader title="Audit log" subtitle="Who did what and when. Entries cannot be changed or deleted in the app." />
+      <PageHeader title={t("title")} subtitle={t("subtitle")} />
       {q.error && <Alert kind="error">{errorMessage(q.error)}</Alert>}
       <div className="card" style={{ padding: 0 }}>
         <div className="table-wrap">
           <table className="table">
             <thead>
               <tr>
-                <th>When</th>
-                <th>Who</th>
-                <th>Action</th>
-                <th className="hide-mobile">Target</th>
-                <th className="hide-mobile">IP</th>
+                <th>{t("when")}</th>
+                <th>{t("who")}</th>
+                <th>{t("action")}</th>
+                <th className="hide-mobile">{t("target")}</th>
+                <th className="hide-mobile">{t("ip")}</th>
               </tr>
             </thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.id} title={r.details ? JSON.stringify(r.details, null, 2) : undefined}>
-                  <td style={{ whiteSpace: "nowrap" }}>{formatWhen(r.at)}</td>
+                  <td style={{ whiteSpace: "nowrap" }}>{f.when(r.at)}</td>
                   <td>{r.actor ?? <span className="empty">—</span>}</td>
                   <td>
                     <code>{r.action}</code>
@@ -49,7 +79,7 @@ export function AuditPage() {
               {rows.length === 0 && (
                 <tr>
                   <td colSpan={5} className="empty">
-                    No entries yet.
+                    {t("empty")}
                   </td>
                 </tr>
               )}
@@ -59,7 +89,7 @@ export function AuditPage() {
       </div>
       {q.hasNextPage && (
         <button className="btn btn-secondary" onClick={() => q.fetchNextPage()} disabled={q.isFetchingNextPage}>
-          {q.isFetchingNextPage ? "Loading…" : "Load older entries"}
+          {q.isFetchingNextPage ? c("loading") : t("older")}
         </button>
       )}
     </>

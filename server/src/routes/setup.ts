@@ -26,7 +26,7 @@ const SetupBody = z.object({
   token: z.string().optional(),
   email: z.email().max(200),
   displayName: z.string().trim().min(1).max(100),
-  password: z.string().min(MIN_PASSWORD_LENGTH, `Use at least ${MIN_PASSWORD_LENGTH} characters.`).max(200),
+  password: z.string().min(MIN_PASSWORD_LENGTH, "passwordTooShort").max(200),
   publicUrl: z.url({ protocol: /^https?$/ }).max(200),
   organizationName: z.string().trim().min(1).max(100),
 });
@@ -42,10 +42,10 @@ export const setupRoutes: FastifyPluginAsync = async (app) => {
     async (req, reply) => {
       const body = SetupBody.parse(req.body);
       if (config.setupToken && !safeEqual(body.token ?? "", config.setupToken)) {
-        throw new HttpError(403, "bad_setup_token", "The setup token is not correct. Run `sudo tikklok setup-token` on the server.");
+        throw new HttpError(403, "bad_setup_token", "badSetupToken");
       }
       if (config.isProd && !config.setupToken) {
-        throw new HttpError(403, "no_setup_token", "No setup token is configured. Run the installer again.");
+        throw new HttpError(403, "no_setup_token", "noSetupToken");
       }
 
       const passwordHash = await hashPassword(body.password);
@@ -54,7 +54,7 @@ export const setupRoutes: FastifyPluginAsync = async (app) => {
       const userId = await db.transaction(async (tx) => {
         await tx.execute(sql`LOCK TABLE users IN EXCLUSIVE MODE`);
         const [row] = await tx.select({ n: count() }).from(schema.users);
-        if ((row?.n ?? 0) > 0) throw conflict("Setup is already done. Sign in instead.", "setup_done");
+        if ((row?.n ?? 0) > 0) throw conflict("setupDone", "setup_done");
         const [user] = await tx
           .insert(schema.users)
           .values({ email: body.email.toLowerCase(), displayName: body.displayName, passwordHash })

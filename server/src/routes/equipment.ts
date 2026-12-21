@@ -35,15 +35,15 @@ const kinds = EQUIPMENT_FIELD_KINDS.map((k) => k.value) as [string, ...string[]]
 const icons = EQUIPMENT_ICONS.map((i) => i.value) as [string, ...string[]];
 
 const TypeBody = z.object({
-  name: z.string().trim().min(1, "Give the equipment type a name.").max(L.nameLength),
-  icon: z.enum(icons, "Pick an icon from the list."),
+  name: z.string().trim().min(1, "typeNameRequired").max(L.nameLength),
+  icon: z.enum(icons, "pickIcon"),
   active: z.boolean().default(true),
   fields: z
     .array(
       z.object({
         id: z.string().min(1).max(64).optional(),
-        label: z.string().trim().min(1, "Every field needs a name.").max(L.fieldLabelLength),
-        kind: z.enum(kinds, "Pick a field type from the list."),
+        label: z.string().trim().min(1, "fieldNameRequired").max(L.fieldLabelLength),
+        kind: z.enum(kinds, "pickFieldKind"),
         required: z.boolean().default(false),
       }),
     )
@@ -63,7 +63,7 @@ const ItemBody = z
     notes: z.string().trim().max(L.notesLength).default(""),
   })
   .refine((v) => !v.handedOutOn || !v.returnedOn || v.returnedOn >= v.handedOutOn, {
-    message: "The return date is before the hand-out date.",
+    message: "returnBeforeHandout",
     path: ["returnedOn"],
   });
 
@@ -80,13 +80,13 @@ const fieldsOf = (t: TypeRow) => t.fields as EquipmentField[];
 
 async function loadType(id: string): Promise<TypeRow> {
   const [row] = await db.select().from(schema.equipmentTypes).where(eq(schema.equipmentTypes.id, id));
-  if (!row) throw notFound("Equipment type not found.");
+  if (!row) throw notFound("equipmentTypeNotFound");
   return row;
 }
 
 async function assertEmployee(id: string): Promise<void> {
   const [row] = await db.select({ id: schema.employees.id }).from(schema.employees).where(eq(schema.employees.id, id));
-  if (!row) throw notFound("Employee not found.");
+  if (!row) throw notFound("employeeNotFound");
 }
 
 async function loadItem(employeeId: string, itemId: string): Promise<ItemRow> {
@@ -94,7 +94,7 @@ async function loadItem(employeeId: string, itemId: string): Promise<ItemRow> {
     .select()
     .from(schema.employeeEquipment)
     .where(and(eq(schema.employeeEquipment.id, itemId), eq(schema.employeeEquipment.employeeId, employeeId)));
-  if (!row) throw notFound("Equipment not found.");
+  if (!row) throw notFound("equipmentNotFound");
   return row;
 }
 
@@ -107,10 +107,10 @@ function resolveFields(input: z.infer<typeof TypeBody>["fields"], existing: Equi
   const seen = new Set<string>();
   return input.map((f) => {
     if (f.id && known.has(f.id)) {
-      if (seen.has(f.id)) throw badRequest("A field appears twice.");
+      if (seen.has(f.id)) throw badRequest("fieldTwice");
       seen.add(f.id);
       const old = known.get(f.id)!;
-      if (old.kind !== f.kind) throw badRequest(`The type of the field "${old.label}" cannot change. Add a new field instead.`);
+      if (old.kind !== f.kind) throw badRequest("fieldKindFixed", { field: old.label });
       return { id: f.id, label: f.label, kind: old.kind, required: f.kind === "files" ? false : f.required };
     }
     return { id: randomUUID(), label: f.label, kind: f.kind as EquipmentField["kind"], required: f.kind === "files" ? false : f.required };
@@ -136,15 +136,15 @@ function cleanValues(fields: EquipmentField[], input: Record<string, EquipmentVa
     if (v !== null) {
       if (f.kind === "number") {
         const n = typeof v === "number" ? v : parseNumber(String(v));
-        if (!Number.isFinite(n)) throw badRequest(`"${f.label}" must be a number.`);
+        if (!Number.isFinite(n)) throw badRequest("fieldNumber", { field: f.label });
         v = n;
       } else if (typeof v !== "string") {
         v = String(v);
       }
-      if (f.kind === "date" && !z.iso.date().safeParse(v).success) throw badRequest(`"${f.label}" must be a date.`);
-      if (f.kind === "text" && String(v).length > L.textLength) throw badRequest(`"${f.label}" is longer than ${L.textLength} characters.`);
+      if (f.kind === "date" && !z.iso.date().safeParse(v).success) throw badRequest("fieldDate", { field: f.label });
+      if (f.kind === "text" && String(v).length > L.textLength) throw badRequest("fieldTooLong", { field: f.label, max: L.textLength });
     }
-    if (f.required && v === null) throw badRequest(`Fill in "${f.label}".`);
+    if (f.required && v === null) throw badRequest("fieldRequired", { field: f.label });
     out[f.id] = v;
   }
   return out;
@@ -283,7 +283,7 @@ export const equipmentRoutes: FastifyPluginAsync = async (app) => {
     const old = await loadType(id);
     const [used] = await db.select({ n: count() }).from(schema.employeeEquipment).where(eq(schema.employeeEquipment.typeId, id));
     if ((used?.n ?? 0) > 0) {
-      throw conflict("Employees have equipment of this type. Turn the type off instead, so it cannot be handed out any more.", "type_in_use");
+      throw conflict("typeInUse", "type_in_use");
     }
     await db.delete(schema.equipmentTypes).where(eq(schema.equipmentTypes.id, id));
     await audit(req, "equipment_type.deleted", { type: "equipment_type", id }, { name: old.name });
@@ -309,7 +309,7 @@ export const equipmentRoutes: FastifyPluginAsync = async (app) => {
     const body = NewItemBody.parse(req.body);
     await assertEmployee(id);
     const type = await loadType(body.typeId);
-    if (!type.active) throw badRequest("This equipment type is turned off. Pick another type or turn it on again.");
+    if (!type.active) throw badRequest("typeOff");
     const fields = fieldsOf(type);
     const values = cleanValues(fields, body.values);
     const [row] = await db
@@ -375,13 +375,13 @@ export const equipmentRoutes: FastifyPluginAsync = async (app) => {
     const item = await loadItem(id, itemId);
     const type = await loadType(item.typeId);
     const file = await req.file({ limits: { fileSize: MAX_FILE_BYTES, files: 1 } });
-    if (!file) throw badRequest("Choose a file to upload.");
+    if (!file) throw badRequest("chooseFile");
     const fieldIdField = file.fields.fieldId;
     const fieldId = fieldIdField && !Array.isArray(fieldIdField) && "value" in fieldIdField ? String(fieldIdField.value) : "";
     const field = fieldsOf(type).find((f) => f.id === fieldId && f.kind === "files");
-    if (!field) throw badRequest("This field does not take files.");
+    if (!field) throw badRequest("noFilesField");
     const content = await file.toBuffer();
-    if (content.length === 0) throw badRequest("The file is empty.");
+    if (content.length === 0) throw badRequest("fileEmpty");
     const fileName = file.filename.replace(/[\\/]/g, "_").slice(0, 200) || "file";
     const [row] = await db
       .insert(schema.employeeEquipmentFiles)
@@ -416,7 +416,7 @@ export const equipmentRoutes: FastifyPluginAsync = async (app) => {
         .select()
         .from(schema.employeeEquipmentFiles)
         .where(and(eq(schema.employeeEquipmentFiles.id, fileId), eq(schema.employeeEquipmentFiles.itemId, itemId)));
-      if (!f) throw notFound("File not found.");
+      if (!f) throw notFound("fileNotFound");
       await audit(req, "employee.equipment_file_downloaded", { type: "employee", id }, { itemId, fileId, fileName: f.fileName });
       // Always a download, never rendered inline: an uploaded HTML or SVG file cannot run in our origin.
       return reply
@@ -435,7 +435,7 @@ export const equipmentRoutes: FastifyPluginAsync = async (app) => {
       .delete(schema.employeeEquipmentFiles)
       .where(and(eq(schema.employeeEquipmentFiles.id, fileId), eq(schema.employeeEquipmentFiles.itemId, itemId)))
       .returning({ fileName: schema.employeeEquipmentFiles.fileName });
-    if (!row) throw notFound("File not found.");
+    if (!row) throw notFound("fileNotFound");
     await audit(req, "employee.equipment_file_deleted", { type: "employee", id }, { itemId, fileId, fileName: row.fileName });
     return { ok: true };
   });

@@ -36,13 +36,20 @@ Read before changing things:
    screens are designed for PC but must not break on a phone.
 5. **Branding.** Use the CSS tokens and classes in `web/src/styles.css`; no new
    colors, gradients, dark mode, emoji or exclamation marks. UI text in
-   English, calm and direct; errors say the cause and the next step.
-6. **Database changes** go through `server/src/db/schema.ts` and
+   English and Dutch, calm and direct; errors say the cause and the next step.
+6. **Every text in English and Dutch.** No visible string is hard-coded:
+   pages use `defineMessages({ en, nl })` with `useT(...)` (see
+   `web/src/i18n/`), shared lists get their Dutch text in
+   `web/src/i18n/catalog.ts`, and server messages are keys in
+   `server/src/lib/messages.ts` thrown with the `lib/errors.ts` helpers. A
+   missing Dutch text is a type error. Dates and numbers go through
+   `useFormat()`. Data that users type (names, equipment types) is not translated.
+7. **Database changes** go through `server/src/db/schema.ts` and
    `npm run db:generate`; commit the generated SQL. Migrations are forward-only
    and must be safe on a database with data.
-7. **Audit** every change to users, roles, settings and (later) approvals,
+8. **Audit** every change to users, roles, settings and (later) approvals,
    time entries and leave, with before → after.
-8. **Install/update must keep working** from a clean Ubuntu with the one-line
+9. **Install/update must keep working** from a clean Ubuntu with the one-line
    command. Steps that a new version needs belong in `cmd_apply` of
    `deploy/tikklok.sh` (it runs from the new version). Keep scripts LF, bash,
    idempotent.
@@ -66,12 +73,13 @@ Local development needs PostgreSQL and a `.env` (see `.env.example`).
 - `server/src/app.ts` — Fastify, CSP, CSRF header check, error handler, static web
 - `server/src/auth/` — `session.ts`, `password.ts`, `entra.ts`, `graph.ts` (Microsoft Graph), `rbac.ts`
 - `server/src/routes/` — `setup.ts`, `auth.ts`, `admin.ts`, `employees.ts`, `equipment.ts`; add one file per feature area
-- `server/src/lib/` — `settings.ts` (typed settings), `audit.ts`, `crypto.ts`, `errors.ts`
+- `server/src/lib/` — `settings.ts` (typed settings), `audit.ts`, `crypto.ts`, `errors.ts`, `messages.ts` (user-facing messages, English and Dutch)
 - `server/src/cli.ts` — maintenance commands used by `tikklok` on the server
-- `web/src/pages/` — one file per screen; `web/src/lib/api.ts` adds the CSRF header
+- `web/src/pages/` — one file per screen; `web/src/lib/api.ts` adds the CSRF and language headers
+- `web/src/i18n/` — translations: `index.tsx` (`useT`, language), `common.ts`, `catalog.ts`, `layout.ts`
 
 Conventions: Zod-parse every input; throw `HttpError` helpers from
-`lib/errors.ts` with a user-facing message; timestamps are `timestamptz` (UTC).
+`lib/errors.ts` with a message key from `lib/messages.ts`; timestamps are `timestamptz` (UTC).
 
 ## Versioning and changelog
 

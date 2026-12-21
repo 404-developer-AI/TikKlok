@@ -13,6 +13,7 @@ import { loadSessionUser } from "./auth/session.js";
 import { config } from "./config.js";
 import { db } from "./db/index.js";
 import { HttpError } from "./lib/errors.js";
+import { isMessageKey, languageOf, tr, translate } from "./lib/messages.js";
 import { adminRoutes } from "./routes/admin.js";
 import { authRoutes } from "./routes/auth.js";
 import { employeeRoutes } from "./routes/employees.js";
@@ -59,28 +60,37 @@ export async function buildApp(): Promise<FastifyInstance> {
     // CSRF: state-changing API calls must carry a custom header, which a
     // cross-site form or link cannot send (no CORS is enabled).
     if (!SAFE_METHODS.has(req.method) && req.headers["x-requested-with"] !== "tikklok") {
-      throw new HttpError(403, "csrf", "Missing request header. Reload the page and try again.");
+      throw new HttpError(403, "csrf", "csrf");
     }
     req.user = await loadSessionUser(req);
   });
 
   app.setErrorHandler((err, req, reply) => {
+    const lang = languageOf(req);
     if (err instanceof HttpError) {
-      return reply.status(err.statusCode).send({ error: err.code, message: err.message });
+      return reply.status(err.statusCode).send({ error: err.code, message: translate(lang, err.key, err.vars) });
     }
     if (err instanceof ZodError) {
       const issue = err.issues[0];
-      const field = issue?.path.join(".");
-      return reply
-        .status(400)
-        .send({ error: "validation", message: field ? `${field}: ${issue?.message}` : (issue?.message ?? "Invalid input.") });
+      const field = issue?.path.join(".") ?? "";
+      let message: string;
+      if (issue && isMessageKey(issue.message)) {
+        // A custom message from our schemas: a key in lib/messages.ts.
+        const min = (issue as { minimum?: number | bigint }).minimum;
+        message = translate(lang, issue.message, min !== undefined ? { min: Number(min) } : undefined);
+      } else if (lang === "en") {
+        message = field ? `${field}: ${issue?.message}` : (issue?.message ?? translate(lang, "invalidInput"));
+      } else {
+        message = field ? translate(lang, "invalidValue", { field }) : translate(lang, "invalidInput");
+      }
+      return reply.status(400).send({ error: "validation", message });
     }
     const status = (err as { statusCode?: number }).statusCode;
     if (status && status < 500) {
       return reply.status(status).send({ error: "request", message: (err as Error).message });
     }
     req.log.error({ err }, "Unhandled error");
-    return reply.status(500).send({ error: "internal", message: "Something went wrong on the server. Try again; if it keeps failing, check the server log." });
+    return reply.status(500).send({ error: "internal", message: translate(lang, "internal") });
   });
 
   app.get("/api/health", async (_req, reply) => {
@@ -118,7 +128,7 @@ export async function buildApp(): Promise<FastifyInstance> {
       reply.header("Cache-Control", "no-cache");
       return reply.sendFile("index.html");
     }
-    return reply.status(404).send({ error: "not_found", message: "Not found." });
+    return reply.status(404).send({ error: "not_found", message: tr(req, "notFound") });
   });
 
   return app;

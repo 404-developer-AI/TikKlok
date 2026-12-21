@@ -1,13 +1,8 @@
 import {
-  COUNTER_UNITS,
-  EMPLOYMENT_TYPES,
-  GENDERS,
-  LANGUAGES,
-  MARITAL_STATUSES,
+  defineMessages,
   formatNationalNumber,
   isValidIban,
   isValidNationalNumber,
-  labelOf,
   type CounterDto,
   type DocumentDto,
   type EmployeeAdministrative,
@@ -20,29 +15,234 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, NavLink, Navigate, Route, Routes, useParams } from "react-router";
 import { Alert, Dialog, Field, Icon, Loading, initials } from "../components/ui";
+import { useT } from "../i18n";
+import { useCatalog } from "../i18n/catalog";
+import { common } from "../i18n/common";
 import { api, errorMessage } from "../lib/api";
 import { can } from "../lib/auth";
-import { formatWhen } from "../lib/format";
+import { useFormat } from "../lib/format";
 import { EquipmentSection } from "./EmployeeEquipment";
+
+const messages = defineMessages({
+  en: {
+    employees: "Employees",
+    employment: "Employment",
+    lastSignIn: "Last sign-in",
+    sectionsLabel: "Employee sections",
+    sectionPersonal: "Personal data",
+    sectionAdministrative: "Administrative data",
+    sectionCounters: "Counters",
+    sectionEquipment: "Equipment",
+    sectionDocuments: "Documents",
+    // Personal data
+    firstName: "First name",
+    lastName: "Last name",
+    workEmail: "Work e-mail",
+    workEmailHint: "From Microsoft Entra ID.",
+    privateEmail: "Private e-mail",
+    mobilePhone: "Mobile phone",
+    address: "Address",
+    street: "Street",
+    houseNumber: "Number",
+    postalCode: "Postal code",
+    city: "City",
+    country: "Country",
+    emergency: "In case of emergency",
+    contactPerson: "Contact person",
+    phone: "Phone",
+    internalComment: "Internal comment",
+    internalCommentHint: "Only for HR and management. The employee does not see this.",
+    // Administrative data
+    employeeNumber: "Employee number",
+    employmentType: "Employment type",
+    jobTitle: "Job title",
+    department: "Department",
+    startDate: "Start date",
+    endDate: "End date",
+    endDateHint: "Leave empty for an open-ended contract.",
+    hoursPerWeek: "Hours per week",
+    language: "Language",
+    identity: "Identity",
+    nationality: "Nationality",
+    gender: "Gender",
+    birthDate: "Date of birth",
+    birthPlace: "Place of birth",
+    maritalStatus: "Marital status",
+    idCardExpiry: "Identity card valid until",
+    bic: "BIC",
+    // Sensitive data
+    sensitiveData: "Sensitive data",
+    filledIn: "Filled in",
+    noSensitivePermission: "You do not have permission to see these values.",
+    nationalNumber: "National register number",
+    idCardNumber: "Identity card number",
+    iban: "Bank account (IBAN)",
+    sensitiveStored: "Stored encrypted. Changes are logged without the values.",
+    nationalNumberInvalid: "This number is not valid.",
+    nationalNumberHint: "11 digits",
+    ibanInvalid: "This IBAN is not valid.",
+    // Counters
+    countersIntro: "Leave balances for the calendar year.",
+    countersSetStart: "Set the start balance at the beginning of the year.",
+    countersLater: "Requested and approved amounts fill in once leave requests exist.",
+    previousYear: "Previous year",
+    nextYear: "Next year",
+    counter: "Counter",
+    payrollCode: "Payroll code",
+    start: "Start",
+    requested: "Requested",
+    approved: "Approved",
+    remaining: "Remaining",
+    unit: "Unit",
+    counterDialogTitle: "{counter} {year}",
+    startBalance: "Start balance ({unit})",
+    startBalanceHint: "The balance on 1 January {year}. Payroll code {code}.",
+    // Documents
+    uploadDocument: "Upload document",
+    document: "Document",
+    category: "Category",
+    uploaded: "Uploaded",
+    size: "Size",
+    downloadFile: "Download {name}",
+    deleteFile: "Delete {name}",
+    noDocuments: "No documents yet.",
+    deleteDocument: "Delete document",
+    deleteDocumentConfirm: "Delete {name}? It cannot be restored, except from a database backup.",
+    categoryLabel: "Document category",
+    catContract: "Contract",
+    catContractAmendment: "Contract amendment",
+    catIdentity: "Identity document",
+    catCertificate: "Certificate",
+    catMedical: "Medical",
+    catPayroll: "Payroll",
+    catOther: "Other",
+  },
+  nl: {
+    employees: "Werknemers",
+    employment: "Tewerkstelling",
+    lastSignIn: "Laatst aangemeld",
+    sectionsLabel: "Onderdelen van de werknemer",
+    sectionPersonal: "Persoonlijke gegevens",
+    sectionAdministrative: "Administratieve gegevens",
+    sectionCounters: "Tellers",
+    sectionEquipment: "Materiaal",
+    sectionDocuments: "Documenten",
+    firstName: "Voornaam",
+    lastName: "Achternaam",
+    workEmail: "Werk-e-mail",
+    workEmailHint: "Uit Microsoft Entra ID.",
+    privateEmail: "Privé-e-mail",
+    mobilePhone: "Gsm",
+    address: "Adres",
+    street: "Straat",
+    houseNumber: "Nummer",
+    postalCode: "Postcode",
+    city: "Gemeente",
+    country: "Land",
+    emergency: "In geval van nood",
+    contactPerson: "Contactpersoon",
+    phone: "Telefoon",
+    internalComment: "Interne opmerking",
+    internalCommentHint: "Alleen voor HR en directie. De werknemer ziet dit niet.",
+    employeeNumber: "Personeelsnummer",
+    employmentType: "Soort tewerkstelling",
+    jobTitle: "Functie",
+    department: "Afdeling",
+    startDate: "Startdatum",
+    endDate: "Einddatum",
+    endDateHint: "Laat leeg voor een contract van onbepaalde duur.",
+    hoursPerWeek: "Uren per week",
+    language: "Taal",
+    identity: "Identiteit",
+    nationality: "Nationaliteit",
+    gender: "Geslacht",
+    birthDate: "Geboortedatum",
+    birthPlace: "Geboorteplaats",
+    maritalStatus: "Burgerlijke staat",
+    idCardExpiry: "Identiteitskaart geldig tot",
+    bic: "BIC",
+    sensitiveData: "Gevoelige gegevens",
+    filledIn: "Ingevuld",
+    noSensitivePermission: "Je hebt geen toestemming om deze waarden te zien.",
+    nationalNumber: "Rijksregisternummer",
+    idCardNumber: "Identiteitskaartnummer",
+    iban: "Bankrekening (IBAN)",
+    sensitiveStored: "Versleuteld bewaard. Wijzigingen worden gelogd zonder de waarden.",
+    nationalNumberInvalid: "Dit nummer is niet geldig.",
+    nationalNumberHint: "11 cijfers",
+    ibanInvalid: "Dit IBAN-nummer is niet geldig.",
+    countersIntro: "Verlofsaldo's voor het kalenderjaar.",
+    countersSetStart: "Vul het startsaldo in aan het begin van het jaar.",
+    countersLater: "Aangevraagde en goedgekeurde hoeveelheden komen er zodra er verlofaanvragen zijn.",
+    previousYear: "Vorig jaar",
+    nextYear: "Volgend jaar",
+    counter: "Teller",
+    payrollCode: "Looncode",
+    start: "Start",
+    requested: "Aangevraagd",
+    approved: "Goedgekeurd",
+    remaining: "Resterend",
+    unit: "Eenheid",
+    counterDialogTitle: "{counter} {year}",
+    startBalance: "Startsaldo ({unit})",
+    startBalanceHint: "Het saldo op 1 januari {year}. Looncode {code}.",
+    uploadDocument: "Document uploaden",
+    document: "Document",
+    category: "Categorie",
+    uploaded: "Geüpload",
+    size: "Grootte",
+    downloadFile: "{name} downloaden",
+    deleteFile: "{name} verwijderen",
+    noDocuments: "Nog geen documenten.",
+    deleteDocument: "Document verwijderen",
+    deleteDocumentConfirm: "{name} verwijderen? Dit kan niet ongedaan worden gemaakt, behalve met een databaseback-up.",
+    categoryLabel: "Documentcategorie",
+    catContract: "Contract",
+    catContractAmendment: "Bijlage bij het contract",
+    catIdentity: "Identiteitsdocument",
+    catCertificate: "Attest",
+    catMedical: "Medisch",
+    catPayroll: "Loon",
+    catOther: "Andere",
+  },
+});
+
+type Key = keyof (typeof messages)["en"];
+
+/** Renders a translated sentence with `{name}` shown in bold. */
+function withBold(text: string, name: string): ReactNode {
+  const [before, after] = text.split("{name}");
+  return (
+    <>
+      {before}
+      <b>{name}</b>
+      {after}
+    </>
+  );
+}
 
 interface Section {
   path: string;
-  label: string;
+  label: Key;
   icon: string;
   permission?: string;
 }
 
 const SECTIONS: Section[] = [
-  { path: "personal", label: "Personal data", icon: "person" },
-  { path: "administrative", label: "Administrative data", icon: "badge" },
-  { path: "counters", label: "Counters", icon: "bar_chart" },
-  { path: "equipment", label: "Equipment", icon: "devices", permission: "equipment.view" },
-  { path: "documents", label: "Documents", icon: "description", permission: "employees.documents.view" },
+  { path: "personal", label: "sectionPersonal", icon: "person" },
+  { path: "administrative", label: "sectionAdministrative", icon: "badge" },
+  { path: "counters", label: "sectionCounters", icon: "bar_chart" },
+  { path: "equipment", label: "sectionEquipment", icon: "devices", permission: "equipment.view" },
+  { path: "documents", label: "sectionDocuments", icon: "description", permission: "employees.documents.view" },
 ];
 
 export function EmployeeDetailPage({ me }: { me: MeResponse }) {
   const { id } = useParams<{ id: string }>();
   const employee = useQuery({ queryKey: ["employee", id], queryFn: () => api.get<EmployeeDetail>(`/api/employees/${id}`) });
+  const t = useT(messages);
+  const c = useT(common);
+  const cat = useCatalog();
+  const f = useFormat();
 
   if (employee.isLoading) return <Loading />;
   if (employee.error || !employee.data) return <Alert kind="error">{errorMessage(employee.error)}</Alert>;
@@ -54,7 +254,7 @@ export function EmployeeDetailPage({ me }: { me: MeResponse }) {
   return (
     <>
       <Link to="/employees" className="back-link">
-        <Icon name="arrow_back" /> Employees
+        <Icon name="arrow_back" /> {t("employees")}
       </Link>
       <div className="card employee-header">
         <span className="avatar avatar-lg">{initials(e.displayName)}</span>
@@ -65,23 +265,23 @@ export function EmployeeDetailPage({ me }: { me: MeResponse }) {
         </div>
         <dl className="header-facts hide-mobile">
           <div>
-            <dt>Employment</dt>
-            <dd>{labelOf(EMPLOYMENT_TYPES, e.administrative.employmentType)}</dd>
+            <dt>{t("employment")}</dt>
+            <dd>{cat.option("employmentType", e.administrative.employmentType)}</dd>
           </div>
           <div>
-            <dt>Last sign-in</dt>
-            <dd>{formatWhen(e.lastLoginAt)}</dd>
+            <dt>{t("lastSignIn")}</dt>
+            <dd>{f.when(e.lastLoginAt)}</dd>
           </div>
         </dl>
-        {e.isActive ? <span className="chip chip-ok">Active</span> : <span className="chip chip-muted">Off</span>}
+        {e.isActive ? <span className="chip chip-ok">{c("active")}</span> : <span className="chip chip-muted">{c("off")}</span>}
       </div>
 
       <div className="employee-layout">
-        <nav className="subnav" aria-label="Employee sections">
+        <nav className="subnav" aria-label={t("sectionsLabel")}>
           {sections.map((s) => (
             <NavLink key={s.path} to={`${base}/${s.path}`}>
               <Icon name={s.icon} />
-              {s.label}
+              {t(s.label)}
             </NavLink>
           ))}
         </nav>
@@ -117,6 +317,7 @@ export function EmployeeDetailPage({ me }: { me: MeResponse }) {
 
 function useSave(employeeId: string) {
   const queryClient = useQueryClient();
+  const c = useT(common);
   const [state, setState] = useState<{ busy: boolean; message: { kind: "ok" | "error"; text: string } | null }>({
     busy: false,
     message: null,
@@ -127,7 +328,7 @@ function useSave(employeeId: string) {
       await api.put(url, body);
       await queryClient.invalidateQueries({ queryKey: ["employee", employeeId] });
       await queryClient.invalidateQueries({ queryKey: ["employees"] });
-      setState({ busy: false, message: { kind: "ok", text: "Saved." } });
+      setState({ busy: false, message: { kind: "ok", text: c("saved") } });
     } catch (err) {
       setState({ busy: false, message: { kind: "error", text: errorMessage(err) } });
     }
@@ -168,10 +369,11 @@ function SelectInput(props: {
   onChange: (v: string) => void;
   disabled?: boolean;
 }) {
+  const c = useT(common);
   return (
     <Field label={props.label} htmlFor={props.id}>
       <select id={props.id} className="input" value={props.value} disabled={props.disabled} onChange={(e) => props.onChange(e.target.value)}>
-        <option value="">—</option>
+        <option value="">{c("none")}</option>
         {props.options.map((o) => (
           <option key={o.value} value={o.value}>
             {o.label}
@@ -183,11 +385,12 @@ function SelectInput(props: {
 }
 
 function SaveBar({ busy, message, canEdit }: { busy: boolean; message: { kind: "ok" | "error"; text: string } | null; canEdit: boolean }) {
-  if (!canEdit) return <div className="caption">You can view this data but not change it.</div>;
+  const c = useT(common);
+  if (!canEdit) return <div className="caption">{c("viewOnly")}</div>;
   return (
     <div className="row" style={{ marginTop: 4 }}>
       <button className="btn btn-primary" disabled={busy}>
-        {busy ? "Saving…" : "Save"}
+        {busy ? c("saving") : c("save")}
       </button>
       {message?.kind === "ok" && <span className="chip chip-ok">{message.text}</span>}
       {message?.kind === "error" && <span className="error-text">{message.text}</span>}
@@ -205,6 +408,7 @@ function PersonalSection({ employee, canEdit }: { employee: EmployeeDetail; canE
   const { busy, message, save } = useSave(employee.id);
   const set = (k: keyof EmployeePersonal) => (v: string) => setForm({ ...form, [k]: v });
   const d = !canEdit;
+  const t = useT(messages);
 
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -213,31 +417,31 @@ function PersonalSection({ employee, canEdit }: { employee: EmployeeDetail; canE
 
   return (
     <form onSubmit={submit}>
-      <h5>Personal data</h5>
+      <h5>{t("sectionPersonal")}</h5>
       <div className="grid-2">
-        <TextInput id="p-first" label="First name" value={form.firstName} onChange={set("firstName")} disabled={d} />
-        <TextInput id="p-last" label="Last name" value={form.lastName} onChange={set("lastName")} disabled={d} />
-        <TextInput id="p-email" label="Work e-mail" value={employee.email} onChange={() => {}} disabled hint="From Microsoft Entra ID." />
-        <TextInput id="p-private-email" label="Private e-mail" type="email" value={form.privateEmail} onChange={set("privateEmail")} disabled={d} />
-        <TextInput id="p-mobile" label="Mobile phone" type="tel" value={form.mobilePhone} onChange={set("mobilePhone")} disabled={d} />
+        <TextInput id="p-first" label={t("firstName")} value={form.firstName} onChange={set("firstName")} disabled={d} />
+        <TextInput id="p-last" label={t("lastName")} value={form.lastName} onChange={set("lastName")} disabled={d} />
+        <TextInput id="p-email" label={t("workEmail")} value={employee.email} onChange={() => {}} disabled hint={t("workEmailHint")} />
+        <TextInput id="p-private-email" label={t("privateEmail")} type="email" value={form.privateEmail} onChange={set("privateEmail")} disabled={d} />
+        <TextInput id="p-mobile" label={t("mobilePhone")} type="tel" value={form.mobilePhone} onChange={set("mobilePhone")} disabled={d} />
       </div>
 
-      <div className="overline section-title">Address</div>
+      <div className="overline section-title">{t("address")}</div>
       <div className="grid-address">
-        <TextInput id="p-street" label="Street" value={form.street} onChange={set("street")} disabled={d} />
-        <TextInput id="p-number" label="Number" value={form.houseNumber} onChange={set("houseNumber")} disabled={d} />
-        <TextInput id="p-postal" label="Postal code" value={form.postalCode} onChange={set("postalCode")} disabled={d} />
-        <TextInput id="p-city" label="City" value={form.city} onChange={set("city")} disabled={d} />
-        <TextInput id="p-country" label="Country" value={form.country} onChange={set("country")} disabled={d} />
+        <TextInput id="p-street" label={t("street")} value={form.street} onChange={set("street")} disabled={d} />
+        <TextInput id="p-number" label={t("houseNumber")} value={form.houseNumber} onChange={set("houseNumber")} disabled={d} />
+        <TextInput id="p-postal" label={t("postalCode")} value={form.postalCode} onChange={set("postalCode")} disabled={d} />
+        <TextInput id="p-city" label={t("city")} value={form.city} onChange={set("city")} disabled={d} />
+        <TextInput id="p-country" label={t("country")} value={form.country} onChange={set("country")} disabled={d} />
       </div>
 
-      <div className="overline section-title">In case of emergency</div>
+      <div className="overline section-title">{t("emergency")}</div>
       <div className="grid-2">
-        <TextInput id="p-ice-name" label="Contact person" value={form.emergencyContactName} onChange={set("emergencyContactName")} disabled={d} />
-        <TextInput id="p-ice-phone" label="Phone" type="tel" value={form.emergencyContactPhone} onChange={set("emergencyContactPhone")} disabled={d} />
+        <TextInput id="p-ice-name" label={t("contactPerson")} value={form.emergencyContactName} onChange={set("emergencyContactName")} disabled={d} />
+        <TextInput id="p-ice-phone" label={t("phone")} type="tel" value={form.emergencyContactPhone} onChange={set("emergencyContactPhone")} disabled={d} />
       </div>
 
-      <Field label="Internal comment" htmlFor="p-comment" hint="Only for HR and management. The employee does not see this.">
+      <Field label={t("internalComment")} htmlFor="p-comment" hint={t("internalCommentHint")}>
         <textarea id="p-comment" className="input" rows={3} value={form.internalComment} disabled={d} onChange={(e) => set("internalComment")(e.target.value)} />
       </Field>
       <SaveBar busy={busy} message={message} canEdit={canEdit} />
@@ -256,6 +460,8 @@ function AdministrativeSection({ employee, canEdit, canSensitive }: { employee: 
   const DATE_KEYS: (keyof EmployeeAdministrative)[] = ["startDate", "endDate", "birthDate", "idCardExpiry"];
   const set = (k: keyof EmployeeAdministrative) => (v: string) => setForm({ ...form, [k]: v === "" && DATE_KEYS.includes(k) ? null : v });
   const d = !canEdit;
+  const t = useT(messages);
+  const cat = useCatalog();
 
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -265,16 +471,16 @@ function AdministrativeSection({ employee, canEdit, canSensitive }: { employee: 
   return (
     <>
       <form onSubmit={submit}>
-        <h5>Administrative data</h5>
-        <div className="overline section-title">Employment</div>
+        <h5>{t("sectionAdministrative")}</h5>
+        <div className="overline section-title">{t("employment")}</div>
         <div className="grid-2">
-          <TextInput id="a-number" label="Employee number" value={form.employeeNumber} onChange={set("employeeNumber")} disabled={d} />
-          <SelectInput id="a-type" label="Employment type" value={form.employmentType} options={EMPLOYMENT_TYPES} onChange={set("employmentType")} disabled={d} />
-          <TextInput id="a-job" label="Job title" value={form.jobTitle} onChange={set("jobTitle")} disabled={d} />
-          <TextInput id="a-dept" label="Department" value={form.department} onChange={set("department")} disabled={d} />
-          <TextInput id="a-start" label="Start date" type="date" value={form.startDate ?? ""} onChange={set("startDate")} disabled={d} />
-          <TextInput id="a-end" label="End date" type="date" value={form.endDate ?? ""} onChange={set("endDate")} disabled={d} hint="Leave empty for an open-ended contract." />
-          <Field label="Hours per week" htmlFor="a-hours">
+          <TextInput id="a-number" label={t("employeeNumber")} value={form.employeeNumber} onChange={set("employeeNumber")} disabled={d} />
+          <SelectInput id="a-type" label={t("employmentType")} value={form.employmentType} options={cat.options("employmentType")} onChange={set("employmentType")} disabled={d} />
+          <TextInput id="a-job" label={t("jobTitle")} value={form.jobTitle} onChange={set("jobTitle")} disabled={d} />
+          <TextInput id="a-dept" label={t("department")} value={form.department} onChange={set("department")} disabled={d} />
+          <TextInput id="a-start" label={t("startDate")} type="date" value={form.startDate ?? ""} onChange={set("startDate")} disabled={d} />
+          <TextInput id="a-end" label={t("endDate")} type="date" value={form.endDate ?? ""} onChange={set("endDate")} disabled={d} hint={t("endDateHint")} />
+          <Field label={t("hoursPerWeek")} htmlFor="a-hours">
             <input
               id="a-hours"
               className="input"
@@ -287,18 +493,18 @@ function AdministrativeSection({ employee, canEdit, canSensitive }: { employee: 
               onChange={(e) => setForm({ ...form, weeklyHours: e.target.value === "" ? null : Number(e.target.value) })}
             />
           </Field>
-          <SelectInput id="a-lang" label="Language" value={form.language} options={LANGUAGES} onChange={set("language")} disabled={d} />
+          <SelectInput id="a-lang" label={t("language")} value={form.language} options={cat.options("language")} onChange={set("language")} disabled={d} />
         </div>
 
-        <div className="overline section-title">Identity</div>
+        <div className="overline section-title">{t("identity")}</div>
         <div className="grid-2">
-          <TextInput id="a-nat" label="Nationality" value={form.nationality} onChange={set("nationality")} disabled={d} />
-          <SelectInput id="a-gender" label="Gender" value={form.gender} options={GENDERS} onChange={set("gender")} disabled={d} />
-          <TextInput id="a-birth" label="Date of birth" type="date" value={form.birthDate ?? ""} onChange={set("birthDate")} disabled={d} />
-          <TextInput id="a-birthplace" label="Place of birth" value={form.birthPlace} onChange={set("birthPlace")} disabled={d} />
-          <SelectInput id="a-marital" label="Marital status" value={form.maritalStatus} options={MARITAL_STATUSES} onChange={set("maritalStatus")} disabled={d} />
-          <TextInput id="a-idexp" label="Identity card valid until" type="date" value={form.idCardExpiry ?? ""} onChange={set("idCardExpiry")} disabled={d} />
-          <TextInput id="a-bic" label="BIC" value={form.bic} onChange={set("bic")} disabled={d} placeholder="GEBABEBB" />
+          <TextInput id="a-nat" label={t("nationality")} value={form.nationality} onChange={set("nationality")} disabled={d} />
+          <SelectInput id="a-gender" label={t("gender")} value={form.gender} options={cat.options("gender")} onChange={set("gender")} disabled={d} />
+          <TextInput id="a-birth" label={t("birthDate")} type="date" value={form.birthDate ?? ""} onChange={set("birthDate")} disabled={d} />
+          <TextInput id="a-birthplace" label={t("birthPlace")} value={form.birthPlace} onChange={set("birthPlace")} disabled={d} />
+          <SelectInput id="a-marital" label={t("maritalStatus")} value={form.maritalStatus} options={cat.options("maritalStatus")} onChange={set("maritalStatus")} disabled={d} />
+          <TextInput id="a-idexp" label={t("idCardExpiry")} type="date" value={form.idCardExpiry ?? ""} onChange={set("idCardExpiry")} disabled={d} />
+          <TextInput id="a-bic" label={t("bic")} value={form.bic} onChange={set("bic")} disabled={d} placeholder="GEBABEBB" />
         </div>
         <SaveBar busy={busy} message={message} canEdit={canEdit} />
       </form>
@@ -314,24 +520,26 @@ function SensitiveForm({ employee, canSensitive }: { employee: EmployeeDetail; c
   const [form, setForm] = useState<EmployeeSensitive>(initial);
   useEffect(() => setForm(employee.sensitive ?? { nationalNumber: "", idCardNumber: "", iban: "" }), [employee.sensitive]);
   const { busy, message, save } = useSave(employee.id);
+  const t = useT(messages);
+  const c = useT(common);
 
   const nnInvalid = form.nationalNumber !== "" && !isValidNationalNumber(form.nationalNumber);
   const ibanInvalid = form.iban !== "" && !isValidIban(form.iban);
 
   if (!canSensitive) {
-    const shown = (set: boolean) => (set ? <span className="chip">Filled in</span> : <span className="empty">—</span>);
+    const shown = (set: boolean) => (set ? <span className="chip">{t("filledIn")}</span> : <span className="empty">{c("none")}</span>);
     return (
       <div>
         <h5>
-          <Icon name="lock" /> Sensitive data
+          <Icon name="lock" /> {t("sensitiveData")}
         </h5>
-        <p className="muted small">You do not have permission to see these values.</p>
+        <p className="muted small">{t("noSensitivePermission")}</p>
         <dl className="facts">
-          <dt>National register number</dt>
+          <dt>{t("nationalNumber")}</dt>
           <dd>{shown(employee.sensitiveSet.nationalNumber)}</dd>
-          <dt>Identity card number</dt>
+          <dt>{t("idCardNumber")}</dt>
           <dd>{shown(employee.sensitiveSet.idCardNumber)}</dd>
-          <dt>Bank account (IBAN)</dt>
+          <dt>{t("iban")}</dt>
           <dd>{shown(employee.sensitiveSet.iban)}</dd>
         </dl>
       </div>
@@ -347,25 +555,25 @@ function SensitiveForm({ employee, canSensitive }: { employee: EmployeeDetail; c
   return (
     <form onSubmit={submit}>
       <h5>
-        <Icon name="lock" /> Sensitive data
+        <Icon name="lock" /> {t("sensitiveData")}
       </h5>
-      <p className="muted small">Stored encrypted. Changes are logged without the values.</p>
+      <p className="muted small">{t("sensitiveStored")}</p>
       <div className="grid-2">
         <TextInput
           id="s-nn"
-          label="National register number"
+          label={t("nationalNumber")}
           value={form.nationalNumber}
           onChange={(v) => setForm({ ...form, nationalNumber: v })}
-          hint={nnInvalid ? <span className="error-text">This number is not valid.</span> : form.nationalNumber ? formatNationalNumber(form.nationalNumber) : "11 digits"}
+          hint={nnInvalid ? <span className="error-text">{t("nationalNumberInvalid")}</span> : form.nationalNumber ? formatNationalNumber(form.nationalNumber) : t("nationalNumberHint")}
         />
-        <TextInput id="s-id" label="Identity card number" value={form.idCardNumber} onChange={(v) => setForm({ ...form, idCardNumber: v })} />
+        <TextInput id="s-id" label={t("idCardNumber")} value={form.idCardNumber} onChange={(v) => setForm({ ...form, idCardNumber: v })} />
         <TextInput
           id="s-iban"
-          label="Bank account (IBAN)"
+          label={t("iban")}
           value={form.iban}
           onChange={(v) => setForm({ ...form, iban: v })}
           placeholder="BE00 0000 0000 0000"
-          hint={ibanInvalid ? <span className="error-text">This IBAN is not valid.</span> : undefined}
+          hint={ibanInvalid ? <span className="error-text">{t("ibanInvalid")}</span> : undefined}
         />
       </div>
       <SaveBar busy={busy} message={message} canEdit />
@@ -377,10 +585,6 @@ function SensitiveForm({ employee, canSensitive }: { employee: EmployeeDetail; c
 // Counters
 // ---------------------------------------------------------------------------
 
-function fmt(n: number) {
-  return n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
-
 function CountersSection({ employeeId, canManage }: { employeeId: string; canManage: boolean }) {
   const [year, setYear] = useState(() => new Date().getFullYear());
   const counters = useQuery({
@@ -388,58 +592,63 @@ function CountersSection({ employeeId, canManage }: { employeeId: string; canMan
     queryFn: () => api.get<CounterDto[]>(`/api/employees/${employeeId}/counters?year=${year}`),
   });
   const [editing, setEditing] = useState<CounterDto | null>(null);
+  const t = useT(messages);
+  const c = useT(common);
+  const cat = useCatalog();
+  const f = useFormat();
+  const fmt = (n: number) => f.number(n, 2);
 
   return (
     <>
       <div className="card-header">
         <div>
-          <h5 style={{ margin: 0 }}>Counters</h5>
+          <h5 style={{ margin: 0 }}>{t("sectionCounters")}</h5>
           <div className="muted small">
-            Leave balances for the calendar year. {canManage ? "Set the start balance at the beginning of the year." : ""} Requested and approved
-            amounts fill in once leave requests exist.
+            {t("countersIntro")} {canManage ? `${t("countersSetStart")} ` : ""}
+            {t("countersLater")}
           </div>
         </div>
         <div className="year-switch">
-          <button className="btn btn-ghost" aria-label="Previous year" onClick={() => setYear(year - 1)}>
+          <button className="btn btn-ghost" aria-label={t("previousYear")} onClick={() => setYear(year - 1)}>
             <Icon name="chevron_left" />
           </button>
           <b>{year}</b>
-          <button className="btn btn-ghost" aria-label="Next year" onClick={() => setYear(year + 1)}>
+          <button className="btn btn-ghost" aria-label={t("nextYear")} onClick={() => setYear(year + 1)}>
             <Icon name="chevron_right" />
           </button>
         </div>
       </div>
       {counters.error && <Alert kind="error">{errorMessage(counters.error)}</Alert>}
       {counters.isLoading ? (
-        <div className="muted">Loading…</div>
+        <div className="muted">{c("loading")}</div>
       ) : (
         <div className="table-wrap">
           <table className="table">
             <thead>
               <tr>
-                <th>Counter</th>
-                <th className="hide-mobile">Payroll code</th>
-                <th className="num">Start</th>
-                <th className="num hide-mobile">Requested</th>
-                <th className="num hide-mobile">Approved</th>
-                <th className="num">Remaining</th>
-                <th>Unit</th>
+                <th>{t("counter")}</th>
+                <th className="hide-mobile">{t("payrollCode")}</th>
+                <th className="num">{t("start")}</th>
+                <th className="num hide-mobile">{t("requested")}</th>
+                <th className="num hide-mobile">{t("approved")}</th>
+                <th className="num">{t("remaining")}</th>
+                <th>{t("unit")}</th>
               </tr>
             </thead>
             <tbody>
-              {counters.data?.map((c) => (
-                <tr key={c.type} className={canManage ? "clickable" : undefined} onClick={() => canManage && setEditing(c)}>
-                  <td>{c.label}</td>
+              {counters.data?.map((x) => (
+                <tr key={x.type} className={canManage ? "clickable" : undefined} onClick={() => canManage && setEditing(x)}>
+                  <td>{cat.counter(x.type, x.label)}</td>
                   <td className="hide-mobile">
-                    <code>{c.payrollCode}</code>
+                    <code>{x.payrollCode}</code>
                   </td>
-                  <td className="num">{fmt(c.openingBalance)}</td>
-                  <td className="num hide-mobile">{fmt(c.requested)}</td>
-                  <td className="num hide-mobile">{fmt(c.approved)}</td>
+                  <td className="num">{fmt(x.openingBalance)}</td>
+                  <td className="num hide-mobile">{fmt(x.requested)}</td>
+                  <td className="num hide-mobile">{fmt(x.approved)}</td>
                   <td className="num">
-                    <b>{fmt(c.remaining)}</b>
+                    <b>{fmt(x.remaining)}</b>
                   </td>
-                  <td>{labelOf(COUNTER_UNITS, c.unit)}</td>
+                  <td>{cat.option("counterUnit", x.unit)}</td>
                 </tr>
               ))}
             </tbody>
@@ -458,6 +667,9 @@ function StartBalanceDialog({ employeeId, counter, onClose }: { employeeId: stri
   const [busy, setBusy] = useState(false);
   const parsed = Number(value.trim().replace(",", "."));
   const valid = value.trim() !== "" && Number.isFinite(parsed);
+  const t = useT(messages);
+  const c = useT(common);
+  const cat = useCatalog();
 
   async function save() {
     setBusy(true);
@@ -472,19 +684,19 @@ function StartBalanceDialog({ employeeId, counter, onClose }: { employeeId: stri
     }
   }
 
-  const unit = labelOf(COUNTER_UNITS, counter.unit).toLowerCase();
+  const unit = cat.option("counterUnit", counter.unit).toLowerCase();
   return (
     <Dialog
-      title={`${counter.label} ${counter.year}`}
+      title={t("counterDialogTitle", { counter: cat.counter(counter.type, counter.label), year: counter.year })}
       onClose={onClose}
       footer={
         <>
           <span className="spacer" />
           <button className="btn btn-secondary" onClick={onClose}>
-            Cancel
+            {c("cancel")}
           </button>
           <button className="btn btn-primary" disabled={busy || !valid} onClick={save}>
-            {busy ? "Saving…" : "Save"}
+            {busy ? c("saving") : c("save")}
           </button>
         </>
       }
@@ -492,10 +704,10 @@ function StartBalanceDialog({ employeeId, counter, onClose }: { employeeId: stri
       {error && <Alert kind="error">{error}</Alert>}
       <TextInput
         id="c-open"
-        label={`Start balance (${unit})`}
+        label={t("startBalance", { unit })}
         value={value}
         onChange={setValue}
-        hint={`The balance on 1 January ${counter.year}. Payroll code ${counter.payrollCode}.`}
+        hint={t("startBalanceHint", { year: counter.year, code: counter.payrollCode })}
       />
     </Dialog>
   );
@@ -505,7 +717,16 @@ function StartBalanceDialog({ employeeId, counter, onClose }: { employeeId: stri
 // Documents
 // ---------------------------------------------------------------------------
 
-const DOCUMENT_CATEGORIES = ["Contract", "Contract amendment", "Identity document", "Certificate", "Medical", "Payroll", "Other"];
+/** The stored value stays English (it is saved with the document); the label is translated. */
+const DOCUMENT_CATEGORIES: { value: string; label: Key }[] = [
+  { value: "Contract", label: "catContract" },
+  { value: "Contract amendment", label: "catContractAmendment" },
+  { value: "Identity document", label: "catIdentity" },
+  { value: "Certificate", label: "catCertificate" },
+  { value: "Medical", label: "catMedical" },
+  { value: "Payroll", label: "catPayroll" },
+  { value: "Other", label: "catOther" },
+];
 
 function formatSize(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
@@ -525,6 +746,13 @@ function DocumentsSection({ employeeId, canManage }: { employeeId: string; canMa
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<DocumentDto | null>(null);
   const base = `/api/employees/${employeeId}/documents`;
+  const t = useT(messages);
+  const c = useT(common);
+  const f = useFormat();
+  const categoryLabel = (value: string) => {
+    const known = DOCUMENT_CATEGORIES.find((x) => x.value === value);
+    return known ? t(known.label) : value;
+  };
 
   async function uploadFile(file: File) {
     setBusy(true);
@@ -556,12 +784,14 @@ function DocumentsSection({ employeeId, canManage }: { employeeId: string; canMa
 
   return (
     <>
-      <h5>Documents</h5>
+      <h5>{t("sectionDocuments")}</h5>
       {canManage && (
         <div className="row upload-row">
-          <select className="input" value={category} onChange={(e) => setCategory(e.target.value)} style={{ width: 200 }}>
-            {DOCUMENT_CATEGORIES.map((c) => (
-              <option key={c}>{c}</option>
+          <select className="input" aria-label={t("categoryLabel")} value={category} onChange={(e) => setCategory(e.target.value)} style={{ width: 200 }}>
+            {DOCUMENT_CATEGORIES.map((x) => (
+              <option key={x.value} value={x.value}>
+                {t(x.label)}
+              </option>
             ))}
           </select>
           <input
@@ -575,9 +805,9 @@ function DocumentsSection({ employeeId, canManage }: { employeeId: string; canMa
           />
           <button className="btn btn-secondary" disabled={busy} onClick={() => fileRef.current?.click()}>
             <Icon name="upload_file" />
-            {busy ? "Uploading…" : "Upload document"}
+            {busy ? c("uploading") : t("uploadDocument")}
           </button>
-          <span className="caption">Max. 15 MB per file.</span>
+          <span className="caption">{c("maxFileSize")}</span>
         </div>
       )}
       {error && <Alert kind="error">{error}</Alert>}
@@ -585,10 +815,10 @@ function DocumentsSection({ employeeId, canManage }: { employeeId: string; canMa
         <table className="table">
           <thead>
             <tr>
-              <th>Document</th>
-              <th className="hide-mobile">Category</th>
-              <th className="hide-mobile">Uploaded</th>
-              <th className="num hide-mobile">Size</th>
+              <th>{t("document")}</th>
+              <th className="hide-mobile">{t("category")}</th>
+              <th className="hide-mobile">{t("uploaded")}</th>
+              <th className="num hide-mobile">{t("size")}</th>
               <th />
             </tr>
           </thead>
@@ -598,18 +828,18 @@ function DocumentsSection({ employeeId, canManage }: { employeeId: string; canMa
                 <td style={{ wordBreak: "break-word" }}>
                   <a href={`${base}/${doc.id}/download`}>{doc.fileName}</a>
                 </td>
-                <td className="hide-mobile">{doc.category || <span className="empty">—</span>}</td>
+                <td className="hide-mobile">{doc.category ? categoryLabel(doc.category) : <span className="empty">{c("none")}</span>}</td>
                 <td className="hide-mobile">
-                  {formatWhen(doc.uploadedAt)}
+                  {f.when(doc.uploadedAt)}
                   {doc.uploadedBy && <div className="caption">{doc.uploadedBy}</div>}
                 </td>
                 <td className="num hide-mobile">{formatSize(doc.sizeBytes)}</td>
                 <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
-                  <a className="btn btn-ghost" href={`${base}/${doc.id}/download`} title="Download" aria-label={`Download ${doc.fileName}`}>
+                  <a className="btn btn-ghost" href={`${base}/${doc.id}/download`} title={c("download")} aria-label={t("downloadFile", { name: doc.fileName })}>
                     <Icon name="download" />
                   </a>
                   {canManage && (
-                    <button className="btn btn-ghost" onClick={() => setConfirmDelete(doc)} title="Delete" aria-label={`Delete ${doc.fileName}`}>
+                    <button className="btn btn-ghost" onClick={() => setConfirmDelete(doc)} title={c("delete")} aria-label={t("deleteFile", { name: doc.fileName })}>
                       <Icon name="delete_outline" />
                     </button>
                   )}
@@ -619,7 +849,7 @@ function DocumentsSection({ employeeId, canManage }: { employeeId: string; canMa
             {docs.data?.length === 0 && (
               <tr>
                 <td colSpan={5} className="empty">
-                  No documents yet.
+                  {t("noDocuments")}
                 </td>
               </tr>
             )}
@@ -628,22 +858,20 @@ function DocumentsSection({ employeeId, canManage }: { employeeId: string; canMa
       </div>
       {confirmDelete && (
         <Dialog
-          title="Delete document"
+          title={t("deleteDocument")}
           onClose={() => setConfirmDelete(null)}
           footer={
             <>
               <button className="btn btn-secondary" onClick={() => setConfirmDelete(null)}>
-                Cancel
+                {c("cancel")}
               </button>
               <button className="btn btn-primary" onClick={() => remove(confirmDelete)}>
-                Delete
+                {c("delete")}
               </button>
             </>
           }
         >
-          <p>
-            Delete <b>{confirmDelete.fileName}</b>? It cannot be restored, except from a database backup.
-          </p>
+          <p>{withBold(t("deleteDocumentConfirm"), confirmDelete.fileName)}</p>
         </Dialog>
       )}
     </>

@@ -141,6 +141,21 @@ anyone has an account.
 - Once Microsoft sign-in works, the admin can turn off password sign-in. If
   Entra ever breaks: `sudo tikklok enable-local-login` on the server.
 
+### Languages
+
+- The UI exists in English (default) and Dutch. Each user picks a language on
+  the profile page; it is stored in `users.ui_language` and returned by
+  `/api/auth/me`. Before sign-in the web app uses the last language of this
+  browser (`localStorage`).
+- Web: message catalogs per page with `defineMessages({ en, nl })` and
+  `useT()`; Dutch texts for the shared lists (permissions, roles, options,
+  counters) in `web/src/i18n/catalog.ts`. Types require every Dutch key.
+- Server: messages are keys in `server/src/lib/messages.ts`. The error handler
+  answers in the user's language, else the `X-Tikklok-Language` header the
+  web client sends, else English. Zod custom messages are keys too.
+- Audit entries and data typed by users are stored as they are and never
+  translated.
+
 ### Equipment
 
 - `equipment_types` holds the kinds of equipment with their fields as JSON

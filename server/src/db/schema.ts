@@ -30,6 +30,8 @@ export const users = pgTable(
     entraTenantId: text("entra_tenant_id"),
     entraObjectId: text("entra_object_id"),
     isActive: boolean("is_active").notNull().default(true),
+    /** Language of the user interface (`UiLanguage`), chosen by the user on the profile page. */
+    uiLanguage: text("ui_language").notNull().default("en"),
     lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),

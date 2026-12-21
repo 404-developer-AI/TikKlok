@@ -33,7 +33,7 @@ async function credentials() {
   const auth = await getSetting("auth");
   const e = auth.entra;
   if (!e.tenantId || !e.clientId || !e.clientSecretEnc) {
-    throw new HttpError(409, "entra_not_configured", "Connect Microsoft Entra ID under Settings first.");
+    throw new HttpError(409, "entra_not_configured", "entraNotConfigured");
   }
   return { tenantId: e.tenantId, clientId: e.clientId, secret: decrypt(e.clientSecretEnc) };
 }
@@ -51,14 +51,10 @@ async function accessToken(): Promise<string> {
 async function graphGet<T>(url: string): Promise<T> {
   const res = await fetch(url, { headers: { Authorization: `Bearer ${await accessToken()}` } });
   if (res.status === 403 || res.status === 401) {
-    throw new HttpError(
-      502,
-      "graph_forbidden",
-      "Microsoft Graph refused the request. Give the app registration the application permission User.Read.All and grant admin consent.",
-    );
+    throw new HttpError(502, "graph_forbidden", "graphForbidden");
   }
-  if (res.status === 404) throw new HttpError(404, "graph_not_found", "This user no longer exists in Entra ID.");
-  if (!res.ok) throw new HttpError(502, "graph_error", `Microsoft Graph answered ${res.status}. Try again later.`);
+  if (res.status === 404) throw new HttpError(404, "graph_not_found", "graphNotFound");
+  if (!res.ok) throw new HttpError(502, "graph_error", "graphError", { status: res.status });
   return (await res.json()) as T;
 }
 

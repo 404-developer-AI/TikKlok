@@ -1,6 +1,5 @@
 import {
-  EMPLOYMENT_TYPES,
-  labelOf,
+  defineMessages,
   type EmployeeListItem,
   type EntraUserDto,
   type ImportResult,
@@ -11,11 +10,74 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { Alert, Dialog, Icon, Loading, PageHeader, initials } from "../components/ui";
+import { useT } from "../i18n";
+import { useCatalog } from "../i18n/catalog";
+import { common } from "../i18n/common";
 import { api, errorMessage } from "../lib/api";
 import { can } from "../lib/auth";
 
+const messages = defineMessages({
+  en: {
+    title: "Employees",
+    subtitle: "Everyone with access to TikKlok. People are added by importing them from Microsoft Entra ID.",
+    importFromMicrosoft: "Import from Microsoft",
+    searchPlaceholder: "Search by name, e-mail, job title or department",
+    name: "Name",
+    jobTitle: "Job title",
+    department: "Department",
+    employment: "Employment",
+    status: "Status",
+    noMatch: "No employees match your search.",
+    noneYet: "No employees yet. Import them from Microsoft.",
+    selected: "{n} selected",
+    importing: "Importing…",
+    import: "Import",
+    importN: "Import {n}",
+    imported: "{n} imported",
+    linked: ", {n} linked to an existing account",
+    skipped: ", {n} skipped:",
+    intro: "Imported people can sign in with their Microsoft account and get the roles below. They also appear as employees.",
+    rolesForImported: "Roles for the imported people",
+    loadingPeople: "Loading people from Microsoft…",
+    clearSelection: "Clear selection",
+    selectAllShown: "Select all shown",
+    alreadyImported: "Already imported",
+    noPeople: "No people found.",
+  },
+  nl: {
+    title: "Werknemers",
+    subtitle: "Iedereen met toegang tot TikKlok. Je voegt mensen toe door ze te importeren uit Microsoft Entra ID.",
+    importFromMicrosoft: "Importeren uit Microsoft",
+    searchPlaceholder: "Zoek op naam, e-mail, functie of afdeling",
+    name: "Naam",
+    jobTitle: "Functie",
+    department: "Afdeling",
+    employment: "Tewerkstelling",
+    status: "Status",
+    noMatch: "Geen werknemers gevonden voor je zoekopdracht.",
+    noneYet: "Nog geen werknemers. Importeer ze uit Microsoft.",
+    selected: "{n} geselecteerd",
+    importing: "Importeren…",
+    import: "Importeren",
+    importN: "{n} importeren",
+    imported: "{n} geïmporteerd",
+    linked: ", {n} gekoppeld aan een bestaand account",
+    skipped: ", {n} overgeslagen:",
+    intro: "Geïmporteerde mensen kunnen aanmelden met hun Microsoft-account en krijgen de rollen hieronder. Ze verschijnen ook als werknemer.",
+    rolesForImported: "Rollen voor de geïmporteerde mensen",
+    loadingPeople: "Mensen ophalen uit Microsoft…",
+    clearSelection: "Selectie wissen",
+    selectAllShown: "Alles hieronder selecteren",
+    alreadyImported: "Al geïmporteerd",
+    noPeople: "Geen mensen gevonden.",
+  },
+});
+
 export function EmployeesPage({ me }: { me: MeResponse }) {
   const navigate = useNavigate();
+  const t = useT(messages);
+  const c = useT(common);
+  const cat = useCatalog();
   const employees = useQuery({ queryKey: ["employees"], queryFn: () => api.get<EmployeeListItem[]>("/api/employees") });
   const [filter, setFilter] = useState("");
   const [importing, setImporting] = useState(false);
@@ -33,13 +95,13 @@ export function EmployeesPage({ me }: { me: MeResponse }) {
   return (
     <>
       <PageHeader
-        title="Employees"
-        subtitle="Everyone with access to TikKlok. People are added by importing them from Microsoft Entra ID."
+        title={t("title")}
+        subtitle={t("subtitle")}
         actions={
           can(me, "employees.import") && (
             <button className="btn btn-primary" onClick={() => setImporting(true)}>
               <Icon name="cloud_download" />
-              Import from Microsoft
+              {t("importFromMicrosoft")}
             </button>
           )
         }
@@ -48,7 +110,7 @@ export function EmployeesPage({ me }: { me: MeResponse }) {
         <div style={{ padding: "14px 16px" }}>
           <input
             className="input"
-            placeholder="Search by name, e-mail, job title or department"
+            placeholder={t("searchPlaceholder")}
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
             style={{ maxWidth: 380 }}
@@ -58,11 +120,11 @@ export function EmployeesPage({ me }: { me: MeResponse }) {
           <table className="table">
             <thead>
               <tr>
-                <th>Name</th>
-                <th className="hide-mobile">Job title</th>
-                <th className="hide-mobile">Department</th>
-                <th className="hide-mobile">Employment</th>
-                <th>Status</th>
+                <th>{t("name")}</th>
+                <th className="hide-mobile">{t("jobTitle")}</th>
+                <th className="hide-mobile">{t("department")}</th>
+                <th className="hide-mobile">{t("employment")}</th>
+                <th>{t("status")}</th>
               </tr>
             </thead>
             <tbody>
@@ -80,15 +142,15 @@ export function EmployeesPage({ me }: { me: MeResponse }) {
                   <td className="hide-mobile">{e.jobTitle ?? <span className="empty">—</span>}</td>
                   <td className="hide-mobile">{e.department ?? <span className="empty">—</span>}</td>
                   <td className="hide-mobile">
-                    {e.employmentType ? labelOf(EMPLOYMENT_TYPES, e.employmentType) : <span className="empty">—</span>}
+                    {e.employmentType ? cat.option("employmentType", e.employmentType) : <span className="empty">—</span>}
                   </td>
-                  <td>{e.isActive ? <span className="chip chip-ok">Active</span> : <span className="chip chip-muted">Off</span>}</td>
+                  <td>{e.isActive ? <span className="chip chip-ok">{c("active")}</span> : <span className="chip chip-muted">{c("off")}</span>}</td>
                 </tr>
               ))}
               {rows.length === 0 && (
                 <tr>
                   <td colSpan={5} className="empty">
-                    {employees.data?.length ? "No employees match your search." : "No employees yet. Import them from Microsoft."}
+                    {employees.data?.length ? t("noMatch") : t("noneYet")}
                   </td>
                 </tr>
               )}
@@ -103,6 +165,9 @@ export function EmployeesPage({ me }: { me: MeResponse }) {
 
 function ImportDialog({ onClose }: { onClose: () => void }) {
   const queryClient = useQueryClient();
+  const t = useT(messages);
+  const c = useT(common);
+  const cat = useCatalog();
   const people = useQuery({
     queryKey: ["entra-users"],
     queryFn: () => api.get<EntraUserDto[]>("/api/employees/entra-users"),
@@ -173,18 +238,18 @@ function ImportDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <Dialog
-      title="Import from Microsoft"
+      title={t("importFromMicrosoft")}
       onClose={onClose}
       footer={
         <>
           <span className="muted small" style={{ marginRight: "auto" }}>
-            {selected.size} selected
+            {t("selected", { n: selected.size })}
           </span>
           <button className="btn btn-secondary" onClick={onClose}>
-            Close
+            {c("close")}
           </button>
           <button className="btn btn-primary" onClick={runImport} disabled={busy || selected.size === 0}>
-            {busy ? "Importing…" : `Import ${selected.size || ""}`.trim()}
+            {busy ? t("importing") : selected.size ? t("importN", { n: selected.size }) : t("import")}
           </button>
         </>
       }
@@ -192,11 +257,11 @@ function ImportDialog({ onClose }: { onClose: () => void }) {
       {error && <Alert kind="error">{error}</Alert>}
       {result && (
         <Alert kind={result.skipped.length ? "warning" : "ok"}>
-          {result.imported} imported
-          {result.linked ? `, ${result.linked} linked to an existing account` : ""}
+          {t("imported", { n: result.imported })}
+          {result.linked ? t("linked", { n: result.linked }) : ""}
           {result.skipped.length > 0 && (
             <>
-              , {result.skipped.length} skipped:
+              {t("skipped", { n: result.skipped.length })}
               <ul style={{ margin: "4px 0 0", paddingLeft: 18 }}>
                 {result.skipped.map((s) => (
                   <li key={s.id}>{s.reason}</li>
@@ -208,29 +273,29 @@ function ImportDialog({ onClose }: { onClose: () => void }) {
       )}
 
       <p className="muted small" style={{ marginBottom: 10 }}>
-        Imported people can sign in with their Microsoft account and get the roles below. They also appear as employees.
+        {t("intro")}
       </p>
 
       <div className="overline" style={{ marginBottom: 2 }}>
-        Roles for the imported people
+        {t("rolesForImported")}
       </div>
       <div className="chips" style={{ marginBottom: 14, gap: 6 }}>
         {roles.data?.map((r) => (
           <label key={r.id} className={`chip ${chosenRoles.includes(r.id) ? "chip-ok" : ""}`} style={{ cursor: "pointer", height: 26, gap: 6 }}>
             <input type="checkbox" className="checkbox" checked={chosenRoles.includes(r.id)} onChange={() => toggleRole(r.id)} />
-            {r.name}
+            {cat.role(r).name}
           </label>
         ))}
       </div>
 
-      {people.isLoading && <div className="muted">Loading people from Microsoft…</div>}
+      {people.isLoading && <div className="muted">{t("loadingPeople")}</div>}
       {people.error && <Alert kind="error">{errorMessage(people.error)}</Alert>}
       {people.data && (
         <>
           <div className="row" style={{ marginBottom: 8 }}>
-            <input className="input" placeholder="Search" value={filter} onChange={(e) => setFilter(e.target.value)} style={{ flex: 1, minWidth: 180 }} />
+            <input className="input" placeholder={c("search")} value={filter} onChange={(e) => setFilter(e.target.value)} style={{ flex: 1, minWidth: 180 }} />
             <button type="button" className="btn btn-secondary" onClick={toggleAllVisible} disabled={selectable.length === 0}>
-              {allVisibleSelected ? "Clear selection" : "Select all shown"}
+              {allVisibleSelected ? t("clearSelection") : t("selectAllShown")}
             </button>
           </div>
           <div className="import-list">
@@ -245,7 +310,7 @@ function ImportDialog({ onClose }: { onClose: () => void }) {
                 />
                 <div style={{ minWidth: 0, flex: 1 }}>
                   <div>
-                    {p.displayName} {p.imported && <span className="chip">Already imported</span>}
+                    {p.displayName} {p.imported && <span className="chip">{t("alreadyImported")}</span>}
                   </div>
                   <div className="desc">
                     {p.email}
@@ -255,7 +320,7 @@ function ImportDialog({ onClose }: { onClose: () => void }) {
                 </div>
               </label>
             ))}
-            {visible.length === 0 && <div className="empty" style={{ padding: 12 }}>No people found.</div>}
+            {visible.length === 0 && <div className="empty" style={{ padding: 12 }}>{t("noPeople")}</div>}
           </div>
         </>
       )}

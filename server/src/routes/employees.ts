@@ -26,7 +26,8 @@ import { assertPermission, clearAccessCache, getAccess, requirePermission } from
 import { db, schema } from "../db/index.js";
 import { audit } from "../lib/audit.js";
 import { decrypt, encrypt } from "../lib/crypto.js";
-import { badRequest, notFound } from "../lib/errors.js";
+import { HttpError, badRequest, notFound } from "../lib/errors.js";
+import { tr } from "../lib/messages.js";
 import { assertCanGiveRoles } from "./admin.js";
 
 const MAX_DOCUMENT_BYTES = 15 * 1024 * 1024;
@@ -44,7 +45,7 @@ const oneOf = (list: readonly { value: string }[]) =>
   z
     .string()
     .default("")
-    .refine((v) => v === "" || list.some((i) => i.value === v), "Pick a value from the list.");
+    .refine((v) => v === "" || list.some((i) => i.value === v), "pickFromList");
 
 const IdParams = z.object({ id: z.uuid() });
 const SubParams = z.object({ id: z.uuid(), subId: z.uuid() });
@@ -83,14 +84,14 @@ const AdministrativeBody = z
     bic: text(11).transform((v) => v.toUpperCase()),
   })
   .refine((v) => !v.startDate || !v.endDate || v.endDate >= v.startDate, {
-    message: "The end date is before the start date.",
+    message: "endBeforeStart",
     path: ["endDate"],
   });
 
 const SensitiveBody = z.object({
-  nationalNumber: text(20).refine((v) => v === "" || isValidNationalNumber(v), "This national register number is not valid."),
+  nationalNumber: text(20).refine((v) => v === "" || isValidNationalNumber(v), "nationalNumberInvalid"),
   idCardNumber: text(30),
-  iban: text(42).refine((v) => v === "" || isValidIban(v), "This IBAN is not valid."),
+  iban: text(42).refine((v) => v === "" || isValidIban(v), "ibanInvalid"),
 });
 
 const CounterBody = z.object({
@@ -99,7 +100,7 @@ const CounterBody = z.object({
 
 const CounterParams = z.object({
   id: z.uuid(),
-  type: z.enum(COUNTER_TYPES.map((c) => c.key) as [string, ...string[]], "This counter does not exist."),
+  type: z.enum(COUNTER_TYPES.map((c) => c.key) as [string, ...string[]], "counterUnknown"),
   year: z.coerce.number().int().min(2000).max(2100),
 });
 
@@ -124,7 +125,7 @@ async function loadEmployee(id: string) {
     .from(schema.employees)
     .innerJoin(schema.users, eq(schema.users.id, schema.employees.userId))
     .where(eq(schema.employees.id, id));
-  if (!row) throw notFound("Employee not found.");
+  if (!row) throw notFound("employeeNotFound");
   return row;
 }
 
@@ -340,11 +341,11 @@ export const employeeRoutes: FastifyPluginAsync = async (app) => {
       try {
         g = await getUser(graphId);
       } catch (err) {
-        result.skipped.push({ id: graphId, reason: err instanceof Error ? err.message : "Not found in Entra ID." });
+        result.skipped.push({ id: graphId, reason: err instanceof HttpError ? tr(req, err.key, err.vars) : tr(req, "graphNotFound") });
         continue;
       }
       if (g.accountEnabled === false) {
-        result.skipped.push({ id: graphId, reason: `${g.displayName}: the account is disabled in Entra ID.` });
+        result.skipped.push({ id: graphId, reason: tr(req, "importAccountDisabled", { name: g.displayName ?? "" }) });
         continue;
       }
       const email = emailOf(g);
@@ -356,7 +357,7 @@ export const employeeRoutes: FastifyPluginAsync = async (app) => {
         let linked = false;
         if (!user) {
           const [byEmail] = await tx.select().from(schema.users).where(sql`lower(${schema.users.email}) = ${email}`);
-          if (byEmail?.entraObjectId) return { skip: `${g.displayName}: the e-mail address belongs to another Entra account.` };
+          if (byEmail?.entraObjectId) return { skip: tr(req, "importEmailTaken", { name: g.displayName ?? "" }) };
           if (byEmail) {
             [user] = await tx
               .update(schema.users)
@@ -376,7 +377,7 @@ export const employeeRoutes: FastifyPluginAsync = async (app) => {
           .select({ id: schema.employees.id })
           .from(schema.employees)
           .where(eq(schema.employees.userId, user!.id));
-        if (hasEmployee) return { skip: `${g.displayName}: already an employee.` };
+        if (hasEmployee) return { skip: tr(req, "importAlreadyEmployee", { name: g.displayName ?? "" }) };
 
         const [employee] = await tx
           .insert(schema.employees)
@@ -488,9 +489,9 @@ export const employeeRoutes: FastifyPluginAsync = async (app) => {
     const { id } = IdParams.parse(req.params);
     await loadEmployee(id);
     const file = await req.file({ limits: { fileSize: MAX_DOCUMENT_BYTES, files: 1 } });
-    if (!file) throw badRequest("Choose a file to upload.");
+    if (!file) throw badRequest("chooseFile");
     const content = await file.toBuffer();
-    if (content.length === 0) throw badRequest("The file is empty.");
+    if (content.length === 0) throw badRequest("fileEmpty");
     const categoryField = file.fields.category;
     const category =
       categoryField && !Array.isArray(categoryField) && "value" in categoryField ? String(categoryField.value).trim().slice(0, 60) : "";
@@ -520,7 +521,7 @@ export const employeeRoutes: FastifyPluginAsync = async (app) => {
         .select()
         .from(schema.employeeDocuments)
         .where(and(eq(schema.employeeDocuments.id, subId), eq(schema.employeeDocuments.employeeId, id)));
-      if (!doc) throw notFound("Document not found.");
+      if (!doc) throw notFound("documentNotFound");
       await audit(req, "employee.document_downloaded", { type: "employee", id }, { documentId: subId, fileName: doc.fileName });
       // Always a download, never rendered inline: an uploaded HTML or SVG file cannot run in our origin.
       return reply
@@ -538,7 +539,7 @@ export const employeeRoutes: FastifyPluginAsync = async (app) => {
       .delete(schema.employeeDocuments)
       .where(and(eq(schema.employeeDocuments.id, subId), eq(schema.employeeDocuments.employeeId, id)))
       .returning({ fileName: schema.employeeDocuments.fileName });
-    if (!row) throw notFound("Document not found.");
+    if (!row) throw notFound("documentNotFound");
     await audit(req, "employee.document_deleted", { type: "employee", id }, { documentId: subId, fileName: row.fileName });
     return { ok: true };
   });

@@ -1,8 +1,48 @@
-import { PERMISSIONS, type RoleDto } from "@tikklok/shared";
+import { PERMISSIONS, defineMessages, type RoleDto } from "@tikklok/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Alert, Dialog, Field, Icon, Loading, PageHeader } from "../components/ui";
+import { useT } from "../i18n";
+import { useCatalog } from "../i18n/catalog";
+import { common } from "../i18n/common";
 import { api, errorMessage } from "../lib/api";
+
+const messages = defineMessages({
+  en: {
+    title: "Roles",
+    subtitle: "A role is a set of permissions. Built-in roles are fixed; copy one to make your own.",
+    newRole: "New role",
+    role: "Role",
+    type: "Type",
+    permissions: "Permissions",
+    users: "Users",
+    builtIn: "Built-in",
+    custom: "Custom",
+    copySuffix: "{name} (copy)",
+    copy: "Copy",
+    removeUsersFirst: "Remove this role from its users first.",
+    readOnly: "Built-in roles cannot be changed. Copy this role to make a custom version.",
+    name: "Name",
+    description: "Description",
+  },
+  nl: {
+    title: "Rollen",
+    subtitle: "Een rol is een set permissies. Ingebouwde rollen liggen vast; kopieer er een om je eigen rol te maken.",
+    newRole: "Nieuwe rol",
+    role: "Rol",
+    type: "Type",
+    permissions: "Permissies",
+    users: "Gebruikers",
+    builtIn: "Ingebouwd",
+    custom: "Eigen",
+    copySuffix: "{name} (kopie)",
+    copy: "Kopiëren",
+    removeUsersFirst: "Haal deze rol eerst weg bij de gebruikers die ze hebben.",
+    readOnly: "Ingebouwde rollen kan je niet wijzigen. Kopieer deze rol om een eigen versie te maken.",
+    name: "Naam",
+    description: "Omschrijving",
+  },
+});
 
 /** Groups of the permission catalog, in catalog order. */
 const GROUPS = [...new Set(PERMISSIONS.map((p) => p.group))].map((group) => ({
@@ -11,6 +51,8 @@ const GROUPS = [...new Set(PERMISSIONS.map((p) => p.group))].map((group) => ({
 }));
 
 export function RolesPage() {
+  const t = useT(messages);
+  const cat = useCatalog();
   const roles = useQuery({ queryKey: ["roles"], queryFn: () => api.get<RoleDto[]>("/api/admin/roles") });
   const [editing, setEditing] = useState<{ role: RoleDto | null; copyFrom?: RoleDto } | null>(null);
 
@@ -20,12 +62,12 @@ export function RolesPage() {
   return (
     <>
       <PageHeader
-        title="Roles"
-        subtitle="A role is a set of permissions. Built-in roles are fixed; copy one to make your own."
+        title={t("title")}
+        subtitle={t("subtitle")}
         actions={
           <button className="btn btn-primary" onClick={() => setEditing({ role: null })}>
             <Icon name="add" />
-            New role
+            {t("newRole")}
           </button>
         }
       />
@@ -34,20 +76,20 @@ export function RolesPage() {
           <table className="table">
             <thead>
               <tr>
-                <th>Role</th>
-                <th>Type</th>
-                <th>Permissions</th>
-                <th>Users</th>
+                <th>{t("role")}</th>
+                <th>{t("type")}</th>
+                <th>{t("permissions")}</th>
+                <th>{t("users")}</th>
               </tr>
             </thead>
             <tbody>
               {roles.data!.map((r) => (
                 <tr key={r.id} className="clickable" onClick={() => setEditing({ role: r })}>
                   <td>
-                    <div>{r.name}</div>
-                    <div className="caption">{r.description || "—"}</div>
+                    <div>{cat.role(r).name}</div>
+                    <div className="caption">{cat.role(r).description || "—"}</div>
                   </td>
-                  <td>{r.builtInKey ? <span className="chip">Built-in</span> : <span className="chip chip-ok">Custom</span>}</td>
+                  <td>{r.builtInKey ? <span className="chip">{t("builtIn")}</span> : <span className="chip chip-ok">{t("custom")}</span>}</td>
                   <td>{r.permissions.length}</td>
                   <td>{r.userCount}</td>
                 </tr>
@@ -79,11 +121,14 @@ function RoleDialog({
   onCopy: (r: RoleDto) => void;
   onClose: () => void;
 }) {
+  const t = useT(messages);
+  const c = useT(common);
+  const cat = useCatalog();
   const queryClient = useQueryClient();
   const readOnly = Boolean(role?.builtInKey);
   const source = role ?? copyFrom;
-  const [name, setName] = useState(role?.name ?? (copyFrom ? `${copyFrom.name} (copy)` : ""));
-  const [description, setDescription] = useState(source?.description ?? "");
+  const [name, setName] = useState(role ? cat.role(role).name : copyFrom ? t("copySuffix", { name: cat.role(copyFrom).name }) : "");
+  const [description, setDescription] = useState(source ? cat.role(source).description : "");
   const [selected, setSelected] = useState<Set<string>>(new Set(source?.permissions ?? []));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -152,44 +197,44 @@ function RoleDialog({
 
   return (
     <Dialog
-      title={role ? role.name : "New role"}
+      title={role ? cat.role(role).name : t("newRole")}
       onClose={onClose}
       footer={
         readOnly ? (
           <>
             <button className="btn btn-secondary" onClick={onClose}>
-              Close
+              {c("close")}
             </button>
             <button className="btn btn-primary" onClick={() => onCopy(role!)}>
               <Icon name="content_copy" />
-              Copy
+              {t("copy")}
             </button>
           </>
         ) : (
           <>
             {role && (
-              <button className="btn btn-danger" onClick={remove} disabled={busy || role.userCount > 0} title={role.userCount > 0 ? "Remove this role from its users first." : undefined}>
-                Delete
+              <button className="btn btn-danger" onClick={remove} disabled={busy || role.userCount > 0} title={role.userCount > 0 ? t("removeUsersFirst") : undefined}>
+                {c("delete")}
               </button>
             )}
             <span className="spacer" />
             <button className="btn btn-secondary" onClick={onClose}>
-              Cancel
+              {c("cancel")}
             </button>
             <button className="btn btn-primary" onClick={save} disabled={busy || !name.trim()}>
-              {busy ? "Saving…" : "Save"}
+              {busy ? c("saving") : c("save")}
             </button>
           </>
         )
       }
     >
       {error && <Alert kind="error">{error}</Alert>}
-      {readOnly && <Alert kind="info">Built-in roles cannot be changed. Copy this role to make a custom version.</Alert>}
+      {readOnly && <Alert kind="info">{t("readOnly")}</Alert>}
       <div className="grid-2">
-        <Field label="Name" htmlFor="r-name">
+        <Field label={t("name")} htmlFor="r-name">
           <input id="r-name" className="input" value={name} onChange={(e) => setName(e.target.value)} disabled={readOnly} />
         </Field>
-        <Field label="Description" htmlFor="r-desc">
+        <Field label={t("description")} htmlFor="r-desc">
           <input id="r-desc" className="input" value={description} onChange={(e) => setDescription(e.target.value)} disabled={readOnly} />
         </Field>
       </div>
@@ -223,6 +268,7 @@ function PermissionGroup({
   onToggle: (key: string, on: boolean) => void;
   onToggleAll: (on: boolean) => void;
 }) {
+  const cat = useCatalog();
   const ref = useRef<HTMLInputElement>(null);
   const count = items.filter((i) => selected.has(i.key)).length;
   const all = count === items.length;
@@ -234,7 +280,7 @@ function PermissionGroup({
     <div className="perm-group">
       <label className="perm-group-head">
         <input ref={ref} type="checkbox" className="checkbox" checked={all} disabled={readOnly} onChange={(e) => onToggleAll(e.target.checked)} />
-        {group}
+        {cat.group(group)}
         <span className="caption">
           {count}/{items.length}
         </span>
@@ -243,8 +289,8 @@ function PermissionGroup({
         <label key={p.key} className="check-row">
           <input type="checkbox" className="checkbox" checked={selected.has(p.key)} disabled={readOnly} onChange={(e) => onToggle(p.key, e.target.checked)} />
           <div>
-            <div>{p.label}</div>
-            <div className="desc">{p.description}</div>
+            <div>{cat.permission(p.key).label}</div>
+            <div className="desc">{cat.permission(p.key).description}</div>
           </div>
         </label>
       ))}

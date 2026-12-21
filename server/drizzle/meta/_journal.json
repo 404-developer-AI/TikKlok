@@ -29,6 +29,13 @@
       "when": 1797848395944,
       "tag": "0003_equipment",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797849137657,
+      "tag": "0004_ui_language",
+      "breakpoints": true
     }
   ]
 }

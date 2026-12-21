@@ -5,6 +5,8 @@ import { Navigate, Route, Routes } from "react-router";
 import { Layout } from "./components/Layout";
 import { Alert, Loading } from "./components/ui";
 import { api, errorMessage } from "./lib/api";
+import { LanguageProvider, useT } from "./i18n";
+import { common } from "./i18n/common";
 import { can, useMe } from "./lib/auth";
 import { AuditPage } from "./pages/AuditPage";
 import { EmployeeDetailPage } from "./pages/EmployeeDetailPage";
@@ -13,12 +15,23 @@ import { EquipmentTypesPage } from "./pages/EquipmentTypesPage";
 import { HomePage } from "./pages/HomePage";
 import { LoginPage } from "./pages/LoginPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
+import { ProfilePage } from "./pages/ProfilePage";
 import { RolesPage } from "./pages/RolesPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { SetupPage } from "./pages/SetupPage";
 import { UsersPage } from "./pages/UsersPage";
 
 export function App() {
+  const me = useMe();
+  return (
+    <LanguageProvider language={me.data?.user.language}>
+      <AppRoutes />
+    </LanguageProvider>
+  );
+}
+
+function AppRoutes() {
+  const t = useT(common);
   const providers = useQuery({
     queryKey: ["providers"],
     queryFn: () => api.get<ProvidersResponse>("/api/auth/providers"),
@@ -30,7 +43,7 @@ export function App() {
     return (
       <div className="auth-page">
         <div className="auth-card">
-          <Alert kind="error">The server cannot be reached: {errorMessage(providers.error ?? me.error)}</Alert>
+          <Alert kind="error">{t("serverUnreachable", { error: errorMessage(providers.error ?? me.error) })}</Alert>
         </div>
       </div>
     );
@@ -54,6 +67,7 @@ export function App() {
       {user ? (
         <Route element={<Layout me={user} />}>
           <Route index element={<HomePage me={user} />} />
+          <Route path="profile" element={<ProfilePage me={user} />} />
           <Route path="employees" element={guard("employees.view", <EmployeesPage me={user} />)} />
           <Route path="employees/:id/*" element={guard("employees.view", <EmployeeDetailPage me={user} />)} />
           <Route path="admin/users" element={guard("users.view", <UsersPage me={user} />)} />

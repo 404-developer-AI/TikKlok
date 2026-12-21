@@ -1,3 +1,4 @@
+import { DEFAULT_UI_LANGUAGE, isUiLanguage, type UiLanguage } from "@tikklok/shared";
 import { and, eq, gt, lt } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { config } from "../config.js";
@@ -14,6 +15,7 @@ export interface SessionUser {
   email: string;
   displayName: string;
   authMethod: "local" | "entra";
+  language: UiLanguage;
   sessionId: string;
 }
 
@@ -58,6 +60,7 @@ export async function loadSessionUser(req: FastifyRequest): Promise<SessionUser 
       email: schema.users.email,
       displayName: schema.users.displayName,
       isActive: schema.users.isActive,
+      uiLanguage: schema.users.uiLanguage,
     })
     .from(schema.sessions)
     .innerJoin(schema.users, eq(schema.users.id, schema.sessions.userId))
@@ -77,6 +80,7 @@ export async function loadSessionUser(req: FastifyRequest): Promise<SessionUser 
     email: row.email,
     displayName: row.displayName,
     authMethod: row.authMethod as SessionUser["authMethod"],
+    language: isUiLanguage(row.uiLanguage) ? row.uiLanguage : DEFAULT_UI_LANGUAGE,
     sessionId: row.sessionId,
   };
 }

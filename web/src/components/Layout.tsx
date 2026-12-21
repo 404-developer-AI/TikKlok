@@ -1,14 +1,18 @@
 import type { MeResponse } from "@tikklok/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { api } from "../lib/api";
 import { can } from "../lib/auth";
+import { useT } from "../i18n";
+import { layoutMessages } from "../i18n/layout";
 import { BrandMark, Icon, initials } from "./ui";
+
+type NavLabel = keyof (typeof layoutMessages)["en"];
 
 interface NavItem {
   to: string;
-  label: string;
+  label: NavLabel;
   icon: string;
   permission?: string;
   /** Shown in the phone's bottom bar. */
@@ -20,16 +24,16 @@ interface NavItem {
  * so they are one tap away on a phone, for every role.
  */
 const MAIN: NavItem[] = [
-  { to: "/", label: "Home", icon: "home", bottom: true },
-  { to: "/employees", label: "Employees", icon: "badge", permission: "employees.view" },
+  { to: "/", label: "home", icon: "home", bottom: true },
+  { to: "/employees", label: "employees", icon: "badge", permission: "employees.view" },
 ];
 
 const ADMIN: NavItem[] = [
-  { to: "/admin/users", label: "Users", icon: "group", permission: "users.view" },
-  { to: "/admin/roles", label: "Roles", icon: "admin_panel_settings", permission: "roles.manage" },
-  { to: "/admin/equipment-types", label: "Equipment types", icon: "devices", permission: "equipment.types" },
-  { to: "/admin/audit", label: "Audit log", icon: "history", permission: "audit.view" },
-  { to: "/admin/settings", label: "Settings", icon: "settings", permission: "settings.manage" },
+  { to: "/admin/users", label: "users", icon: "group", permission: "users.view" },
+  { to: "/admin/roles", label: "roles", icon: "admin_panel_settings", permission: "roles.manage" },
+  { to: "/admin/equipment-types", label: "equipmentTypes", icon: "devices", permission: "equipment.types" },
+  { to: "/admin/audit", label: "audit", icon: "history", permission: "audit.view" },
+  { to: "/admin/settings", label: "settings", icon: "settings", permission: "settings.manage" },
 ];
 
 export function Layout({ me }: { me: MeResponse }) {
@@ -37,6 +41,7 @@ export function Layout({ me }: { me: MeResponse }) {
   const location = useLocation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const t = useT(layoutMessages);
 
   useEffect(() => setDrawerOpen(false), [location.pathname]);
 
@@ -64,32 +69,34 @@ export function Layout({ me }: { me: MeResponse }) {
           <BrandMark />
           <span className="brand-name">{me.organizationName || "TikKlok"}</span>
         </div>
-        <nav className="nav" aria-label="Main">
+        <nav className="nav" aria-label={t("navMain")}>
           {main.map((i) => (
             <NavLink key={i.to} to={i.to} end={i.to === "/"}>
               <Icon name={i.icon} />
-              {i.label}
+              {t(i.label)}
             </NavLink>
           ))}
           {admin.length > 0 && (
             <>
-              <div className="nav-section overline">Administration</div>
+              <div className="nav-section overline">{t("administration")}</div>
               {admin.map((i) => (
                 <NavLink key={i.to} to={i.to}>
                   <Icon name={i.icon} />
-                  {i.label}
+                  {t(i.label)}
                 </NavLink>
               ))}
             </>
           )}
         </nav>
         <div className="sidebar-footer">
-          <span className="avatar">{initials(me.user.displayName)}</span>
-          <div className="user-meta">
-            <div>{me.user.displayName}</div>
-            <div className="caption">{me.user.email}</div>
-          </div>
-          <button className="btn btn-ghost" onClick={signOut} title="Sign out" aria-label="Sign out">
+          <Link to="/profile" className="profile-link" title={t("profile")}>
+            <span className="avatar">{initials(me.user.displayName)}</span>
+            <div className="user-meta">
+              <div>{me.user.displayName}</div>
+              <div className="caption">{me.user.email}</div>
+            </div>
+          </Link>
+          <button className="btn btn-ghost" onClick={signOut} title={t("signOut")} aria-label={t("signOut")}>
             <Icon name="logout" />
           </button>
         </div>
@@ -102,16 +109,16 @@ export function Layout({ me }: { me: MeResponse }) {
         </div>
       </main>
 
-      <nav className="bottom-nav" aria-label="Quick">
+      <nav className="bottom-nav" aria-label={t("navQuick")}>
         {main.filter((i) => i.bottom).map((i) => (
           <NavLink key={i.to} to={i.to} end>
             <Icon name={i.icon} />
-            {i.label}
+            {t(i.label)}
           </NavLink>
         ))}
         <button onClick={() => setDrawerOpen(true)}>
           <Icon name="menu" />
-          Menu
+          {t("menu")}
         </button>
       </nav>
     </div>

@@ -1,17 +1,23 @@
-/** An error with an HTTP status and a message that is safe to show to the user. */
+import { translate, type MessageKey, type MessageVars } from "./messages.js";
+
+/**
+ * An error with an HTTP status and a message that is safe to show to the user.
+ * The message is a key in lib/messages.ts; the error handler sends it in the
+ * language of the request. `message` holds the English text for logs.
+ */
 export class HttpError extends Error {
   constructor(
     public readonly statusCode: number,
     public readonly code: string,
-    message: string,
+    public readonly key: MessageKey,
+    public readonly vars?: MessageVars,
   ) {
-    super(message);
+    super(translate("en", key, vars));
   }
 }
 
-export const badRequest = (message: string, code = "bad_request") => new HttpError(400, code, message);
-export const unauthorized = (message = "Sign in to continue.") => new HttpError(401, "unauthorized", message);
-export const forbidden = (message = "You do not have permission for this action.") =>
-  new HttpError(403, "forbidden", message);
-export const notFound = (message = "Not found.") => new HttpError(404, "not_found", message);
-export const conflict = (message: string, code = "conflict") => new HttpError(409, code, message);
+export const badRequest = (key: MessageKey, vars?: MessageVars, code = "bad_request") => new HttpError(400, code, key, vars);
+export const unauthorized = (key: MessageKey = "unauthorized") => new HttpError(401, "unauthorized", key);
+export const forbidden = (key: MessageKey = "forbidden") => new HttpError(403, "forbidden", key);
+export const notFound = (key: MessageKey = "notFound") => new HttpError(404, "not_found", key);
+export const conflict = (key: MessageKey, code = "conflict", vars?: MessageVars) => new HttpError(409, code, key, vars);

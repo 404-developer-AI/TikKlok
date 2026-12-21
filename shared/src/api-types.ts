@@ -1,3 +1,5 @@
+import type { UiLanguage } from "./i18n.js";
+
 /** Shapes shared by the API and the web client. */
 
 export interface MeResponse {
@@ -6,6 +8,8 @@ export interface MeResponse {
     email: string;
     displayName: string;
     authMethod: "local" | "entra";
+    /** Language of the user interface, chosen on the profile page. */
+    language: UiLanguage;
   };
   permissions: string[];
   isAdmin: boolean;

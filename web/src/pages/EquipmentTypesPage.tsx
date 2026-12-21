@@ -1,8 +1,6 @@
 import {
-  EQUIPMENT_FIELD_KINDS,
-  EQUIPMENT_ICONS,
   EQUIPMENT_LIMITS,
-  labelOf,
+  defineMessages,
   type EquipmentFieldKind,
   type EquipmentTypeDto,
   type EquipmentTypeInput,
@@ -10,9 +8,79 @@ import {
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Alert, Dialog, Field, Icon, Loading, PageHeader } from "../components/ui";
+import { useT } from "../i18n";
+import { useCatalog } from "../i18n/catalog";
+import { common } from "../i18n/common";
 import { api, errorMessage } from "../lib/api";
 
+const messages = defineMessages({
+  en: {
+    title: "Equipment types",
+    subtitle: "The kinds of equipment employees can have, and the fields you fill in for each.",
+    addType: "Add type",
+    type: "Type",
+    fields: "Fields",
+    inUse: "In use",
+    status: "Status",
+    noTypes: "No equipment types yet.",
+    addEquipmentType: "Add equipment type",
+    confirmDelete: "Delete this type?",
+    inUseHint: "Employees have equipment of this type. Turn it off instead.",
+    name: "Name",
+    namePlaceholder: "Car",
+    icon: "Icon",
+    activeHint: "Turned off, the type can no longer be handed out. Equipment already handed out keeps it.",
+    fieldsHint: "Renaming a field keeps what was filled in. The type of a saved field cannot change; removing a field hides its values.",
+    fieldName: "Field name",
+    fieldType: "Field type",
+    kindLocked: "The type of a saved field cannot change.",
+    filesNeverRequired: "Files are never required.",
+    required: "Required",
+    moveUp: "Move {name} up",
+    moveDown: "Move {name} down",
+    remove: "Remove {name}",
+    field: "field",
+    addField: "Add field",
+    fieldTypes: "Field types: {kinds}. Use {files} for invoices or photos.",
+    defaultBrand: "Brand",
+    defaultModel: "Model",
+  },
+  nl: {
+    title: "Materiaaltypes",
+    subtitle: "De soorten materiaal die werknemers kunnen hebben, en de velden die je voor elk invult.",
+    addType: "Type toevoegen",
+    type: "Type",
+    fields: "Velden",
+    inUse: "In gebruik",
+    status: "Status",
+    noTypes: "Nog geen materiaaltypes.",
+    addEquipmentType: "Materiaaltype toevoegen",
+    confirmDelete: "Dit type verwijderen?",
+    inUseHint: "Werknemers hebben materiaal van dit type. Zet het type uit in de plaats.",
+    name: "Naam",
+    namePlaceholder: "Auto",
+    icon: "Icoon",
+    activeHint: "Een uitgezet type kan niet meer uitgegeven worden. Materiaal dat al is uitgegeven, behoudt het.",
+    fieldsHint: "Een veld hernoemen behoudt wat ingevuld is. Het soort van een opgeslagen veld kan niet veranderen; een veld verwijderen verbergt de waarden.",
+    fieldName: "Veldnaam",
+    fieldType: "Soort veld",
+    kindLocked: "Het soort van een opgeslagen veld kan niet veranderen.",
+    filesNeverRequired: "Bestanden zijn nooit verplicht.",
+    required: "Verplicht",
+    moveUp: "{name} omhoog",
+    moveDown: "{name} omlaag",
+    remove: "{name} verwijderen",
+    field: "veld",
+    addField: "Veld toevoegen",
+    fieldTypes: "Soorten velden: {kinds}. Gebruik {files} voor facturen of foto's.",
+    defaultBrand: "Merk",
+    defaultModel: "Model",
+  },
+});
+
 export function EquipmentTypesPage() {
+  const t = useT(messages);
+  const c = useT(common);
   const types = useQuery({ queryKey: ["equipment-types"], queryFn: () => api.get<EquipmentTypeDto[]>("/api/equipment-types") });
   const [editing, setEditing] = useState<EquipmentTypeDto | "new" | null>(null);
 
@@ -20,12 +88,12 @@ export function EquipmentTypesPage() {
   return (
     <>
       <PageHeader
-        title="Equipment types"
-        subtitle="The kinds of equipment employees can have, and the fields you fill in for each."
+        title={t("title")}
+        subtitle={t("subtitle")}
         actions={
           <button className="btn btn-primary" onClick={() => setEditing("new")}>
             <Icon name="add" />
-            Add type
+            {t("addType")}
           </button>
         }
       />
@@ -35,30 +103,30 @@ export function EquipmentTypesPage() {
           <table className="table">
             <thead>
               <tr>
-                <th>Type</th>
-                <th className="hide-mobile">Fields</th>
-                <th className="num">In use</th>
-                <th>Status</th>
+                <th>{t("type")}</th>
+                <th className="hide-mobile">{t("fields")}</th>
+                <th className="num">{t("inUse")}</th>
+                <th>{t("status")}</th>
               </tr>
             </thead>
             <tbody>
-              {types.data?.map((t) => (
-                <tr key={t.id} className="clickable" onClick={() => setEditing(t)}>
+              {types.data?.map((x) => (
+                <tr key={x.id} className="clickable" onClick={() => setEditing(x)}>
                   <td>
                     <span className="row" style={{ gap: 10, flexWrap: "nowrap" }}>
-                      <Icon name={t.icon} />
-                      {t.name}
+                      <Icon name={x.icon} />
+                      {x.name}
                     </span>
                   </td>
-                  <td className="hide-mobile muted">{t.fields.map((f) => f.label).join(", ") || "—"}</td>
-                  <td className="num">{t.itemCount}</td>
-                  <td>{t.active ? <span className="chip chip-ok">Active</span> : <span className="chip chip-muted">Off</span>}</td>
+                  <td className="hide-mobile muted">{x.fields.map((f) => f.label).join(", ") || "—"}</td>
+                  <td className="num">{x.itemCount}</td>
+                  <td>{x.active ? <span className="chip chip-ok">{c("active")}</span> : <span className="chip chip-muted">{c("off")}</span>}</td>
                 </tr>
               ))}
               {types.data?.length === 0 && (
                 <tr>
                   <td colSpan={4} className="empty">
-                    No equipment types yet.
+                    {t("noTypes")}
                   </td>
                 </tr>
               )}
@@ -77,6 +145,9 @@ let draftCounter = 0;
 const draftKey = () => `new-${++draftCounter}`;
 
 function TypeDialog({ type, onClose }: { type: EquipmentTypeDto | null; onClose: () => void }) {
+  const t = useT(messages);
+  const c = useT(common);
+  const cat = useCatalog();
   const queryClient = useQueryClient();
   const [name, setName] = useState(type?.name ?? "");
   const [icon, setIcon] = useState(type?.icon ?? "inventory_2");
@@ -84,8 +155,8 @@ function TypeDialog({ type, onClose }: { type: EquipmentTypeDto | null; onClose:
   const [fields, setFields] = useState<FieldDraft[]>(
     () =>
       type?.fields.map((f) => ({ ...f, key: f.id, isNew: false })) ?? [
-        { key: draftKey(), isNew: true, label: "Brand", kind: "text", required: false },
-        { key: draftKey(), isNew: true, label: "Model", kind: "text", required: false },
+        { key: draftKey(), isNew: true, label: t("defaultBrand"), kind: "text", required: false },
+        { key: draftKey(), isNew: true, label: t("defaultModel"), kind: "text", required: false },
       ],
   );
   const [error, setError] = useState<string | null>(null);
@@ -124,18 +195,18 @@ function TypeDialog({ type, onClose }: { type: EquipmentTypeDto | null; onClose:
 
   return (
     <Dialog
-      title={type ? type.name : "Add equipment type"}
+      title={type ? type.name : t("addEquipmentType")}
       onClose={onClose}
       footer={
         confirmDelete ? (
           <>
-            <span className="error-text">Delete this type?</span>
+            <span className="error-text">{t("confirmDelete")}</span>
             <span className="spacer" />
             <button className="btn btn-secondary" onClick={() => setConfirmDelete(false)}>
-              Keep
+              {c("keep")}
             </button>
             <button className="btn btn-danger" disabled={busy} onClick={() => run(() => api.del(`/api/equipment-types/${type!.id}`))}>
-              Delete
+              {c("delete")}
             </button>
           </>
         ) : (
@@ -144,22 +215,22 @@ function TypeDialog({ type, onClose }: { type: EquipmentTypeDto | null; onClose:
               <button
                 className="btn btn-danger"
                 disabled={busy || inUse}
-                title={inUse ? "Employees have equipment of this type. Turn it off instead." : undefined}
+                title={inUse ? t("inUseHint") : undefined}
                 onClick={() => setConfirmDelete(true)}
               >
-                Delete
+                {c("delete")}
               </button>
             )}
             <span className="spacer" />
             <button className="btn btn-secondary" onClick={onClose}>
-              Cancel
+              {c("cancel")}
             </button>
             <button
               className="btn btn-primary"
               disabled={busy || !valid}
               onClick={() => run(() => (type ? api.put(`/api/equipment-types/${type.id}`, body()) : api.post("/api/equipment-types", body())))}
             >
-              {busy ? "Saving…" : "Save"}
+              {busy ? c("saving") : c("save")}
             </button>
           </>
         )
@@ -167,14 +238,14 @@ function TypeDialog({ type, onClose }: { type: EquipmentTypeDto | null; onClose:
     >
       {error && <Alert kind="error">{error}</Alert>}
       <div className="grid-2">
-        <Field label="Name" htmlFor="t-name">
-          <input id="t-name" className="input" value={name} maxLength={EQUIPMENT_LIMITS.nameLength} placeholder="Car" onChange={(e) => setName(e.target.value)} />
+        <Field label={t("name")} htmlFor="t-name">
+          <input id="t-name" className="input" value={name} maxLength={EQUIPMENT_LIMITS.nameLength} placeholder={t("namePlaceholder")} onChange={(e) => setName(e.target.value)} />
         </Field>
-        <Field label="Icon" htmlFor="t-icon">
+        <Field label={t("icon")} htmlFor="t-icon">
           <div className="row" style={{ flexWrap: "nowrap", gap: 8 }}>
             <Icon name={icon} />
             <select id="t-icon" className="input" value={icon} onChange={(e) => setIcon(e.target.value)}>
-              {EQUIPMENT_ICONS.map((i) => (
+              {cat.options("equipmentIcon").map((i) => (
                 <option key={i.value} value={i.value}>
                   {i.label}
                 </option>
@@ -186,43 +257,43 @@ function TypeDialog({ type, onClose }: { type: EquipmentTypeDto | null; onClose:
       <label className="check-row">
         <input type="checkbox" className="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} />
         <span>
-          Active
-          <div className="desc">Turned off, the type can no longer be handed out. Equipment already handed out keeps it.</div>
+          {c("active")}
+          <div className="desc">{t("activeHint")}</div>
         </span>
       </label>
 
       <div className="section-title" style={{ marginTop: 12 }}>
-        Fields
+        {t("fields")}
       </div>
       <div className="caption" style={{ marginBottom: 8 }}>
-        Renaming a field keeps what was filled in. The type of a saved field cannot change; removing a field hides its values.
+        {t("fieldsHint")}
       </div>
       <div className="field-editor">
         {fields.map((f, i) => (
           <div key={f.key} className="field-editor-row">
             <input
               className="input"
-              aria-label="Field name"
-              placeholder="Field name"
+              aria-label={t("fieldName")}
+              placeholder={t("fieldName")}
               value={f.label}
               maxLength={EQUIPMENT_LIMITS.fieldLabelLength}
               onChange={(e) => update(f.key, { label: e.target.value })}
             />
             <select
               className="input"
-              aria-label="Field type"
+              aria-label={t("fieldType")}
               value={f.kind}
               disabled={!f.isNew}
-              title={f.isNew ? undefined : "The type of a saved field cannot change."}
+              title={f.isNew ? undefined : t("kindLocked")}
               onChange={(e) => update(f.key, { kind: e.target.value as EquipmentFieldKind, required: e.target.value === "files" ? false : f.required })}
             >
-              {EQUIPMENT_FIELD_KINDS.map((k) => (
+              {cat.options("equipmentFieldKind").map((k) => (
                 <option key={k.value} value={k.value}>
                   {k.label}
                 </option>
               ))}
             </select>
-            <label className="field-required" title={f.kind === "files" ? "Files are never required." : undefined}>
+            <label className="field-required" title={f.kind === "files" ? t("filesNeverRequired") : undefined}>
               <input
                 type="checkbox"
                 className="checkbox"
@@ -230,16 +301,16 @@ function TypeDialog({ type, onClose }: { type: EquipmentTypeDto | null; onClose:
                 disabled={f.kind === "files"}
                 onChange={(e) => update(f.key, { required: e.target.checked })}
               />
-              Required
+              {t("required")}
             </label>
             <span className="field-editor-actions">
-              <button className="btn btn-ghost" disabled={i === 0} onClick={() => move(i, -1)} aria-label={`Move ${f.label || "field"} up`}>
+              <button className="btn btn-ghost" disabled={i === 0} onClick={() => move(i, -1)} aria-label={t("moveUp", { name: f.label || t("field") })}>
                 <Icon name="arrow_upward" />
               </button>
-              <button className="btn btn-ghost" disabled={i === fields.length - 1} onClick={() => move(i, 1)} aria-label={`Move ${f.label || "field"} down`}>
+              <button className="btn btn-ghost" disabled={i === fields.length - 1} onClick={() => move(i, 1)} aria-label={t("moveDown", { name: f.label || t("field") })}>
                 <Icon name="arrow_downward" />
               </button>
-              <button className="btn btn-ghost" onClick={() => setFields(fields.filter((x) => x.key !== f.key))} aria-label={`Remove ${f.label || "field"}`}>
+              <button className="btn btn-ghost" onClick={() => setFields(fields.filter((x) => x.key !== f.key))} aria-label={t("remove", { name: f.label || t("field") })}>
                 <Icon name="close" />
               </button>
             </span>
@@ -253,10 +324,16 @@ function TypeDialog({ type, onClose }: { type: EquipmentTypeDto | null; onClose:
         onClick={() => setFields([...fields, { key: draftKey(), isNew: true, label: "", kind: "text", required: false }])}
       >
         <Icon name="add" />
-        Add field
+        {t("addField")}
       </button>
       <div className="caption" style={{ marginTop: 8 }}>
-        Field types: {EQUIPMENT_FIELD_KINDS.map((k) => labelOf(EQUIPMENT_FIELD_KINDS, k.value)).join(", ")}. Use <i>Files</i> for invoices or photos.
+        {t("fieldTypes", {
+          kinds: cat
+            .options("equipmentFieldKind")
+            .map((k) => k.label)
+            .join(", "),
+          files: cat.option("equipmentFieldKind", "files"),
+        })}
       </div>
     </Dialog>
   );
