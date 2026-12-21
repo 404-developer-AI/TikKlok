@@ -8,6 +8,8 @@ versions move to [docs/CHANGELOG-ARCHIVE.md](docs/CHANGELOG-ARCHIVE.md).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-21
+
 ### Added
 
 - **Employees** in the main menu: a list of everyone with access, with search. Each employee has a page with *Personal data*, *Administrative data*, *Counters* and *Documents*.
@@ -43,5 +45,6 @@ versions move to [docs/CHANGELOG-ARCHIVE.md](docs/CHANGELOG-ARCHIVE.md).
 - CI: typecheck, build, check that migrations match the schema, check for real e-mail addresses and secrets, gitleaks.
 - Documentation: architecture, deployment, roadmap, changelog, CLAUDE.md.
 
-[Unreleased]: https://github.com/404-developer-AI/TikKlok/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/404-developer-AI/TikKlok/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/404-developer-AI/TikKlok/releases/tag/v0.2.0
 [0.1.0]: https://github.com/404-developer-AI/TikKlok/releases/tag/v0.1.0
