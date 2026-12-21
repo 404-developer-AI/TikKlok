@@ -9,6 +9,7 @@ import { can, useMe } from "./lib/auth";
 import { AuditPage } from "./pages/AuditPage";
 import { EmployeeDetailPage } from "./pages/EmployeeDetailPage";
 import { EmployeesPage } from "./pages/EmployeesPage";
+import { EquipmentTypesPage } from "./pages/EquipmentTypesPage";
 import { HomePage } from "./pages/HomePage";
 import { LoginPage } from "./pages/LoginPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
@@ -57,6 +58,7 @@ export function App() {
           <Route path="employees/:id/*" element={guard("employees.view", <EmployeeDetailPage me={user} />)} />
           <Route path="admin/users" element={guard("users.view", <UsersPage me={user} />)} />
           <Route path="admin/roles" element={guard("roles.manage", <RolesPage />)} />
+          <Route path="admin/equipment-types" element={guard("equipment.types", <EquipmentTypesPage />)} />
           <Route path="admin/audit" element={guard("audit.view", <AuditPage />)} />
           <Route path="admin/settings" element={guard("settings.manage", <SettingsPage />)} />
           <Route path="*" element={<NotFoundPage />} />

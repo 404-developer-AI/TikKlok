@@ -204,7 +204,10 @@ export const employees = pgTable("employees", {
   updatedAt: updatedAt(),
 });
 
-/** Leave and hour balances per employee and period (filled by the leave module later). */
+/**
+ * Start balance of a counter per employee and calendar year. The counters
+ * themselves are fixed (`COUNTER_TYPES` in shared); a missing row means 0.
+ */
 export const employeeCounters = pgTable(
   "employee_counters",
   {
@@ -212,15 +215,13 @@ export const employeeCounters = pgTable(
     employeeId: uuid("employee_id")
       .notNull()
       .references(() => employees.id, { onDelete: "cascade" }),
-    name: text("name").notNull(),
-    unit: text("unit").notNull(),
-    periodStart: date("period_start").notNull(),
-    periodEnd: date("period_end").notNull(),
+    counterType: text("counter_type").notNull(),
+    year: integer("year").notNull(),
     openingBalance: numeric("opening_balance", { precision: 8, scale: 2, mode: "number" }).notNull().default(0),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [index("employee_counters_employee_idx").on(t.employeeId)],
+  (t) => [uniqueIndex("employee_counters_employee_type_year_idx").on(t.employeeId, t.counterType, t.year)],
 );
 
 /** Documents are stored in the database so they are part of every backup. */
@@ -240,4 +241,57 @@ export const employeeDocuments = pgTable(
     uploadedAt: timestamp("uploaded_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("employee_documents_employee_idx").on(t.employeeId)],
+);
+
+/** Kinds of equipment (car, phone, ...) with the fields an admin chose for them. */
+export const equipmentTypes = pgTable("equipment_types", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  icon: text("icon").notNull().default("inventory_2"),
+  /** `EquipmentField[]` from shared/src/equipment.ts. */
+  fields: jsonb("fields").notNull().default([]),
+  active: boolean("active").notNull().default(true),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+/** An item of equipment an employee has (or had) in use. */
+export const employeeEquipment = pgTable(
+  "employee_equipment",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    employeeId: uuid("employee_id")
+      .notNull()
+      .references(() => employees.id, { onDelete: "cascade" }),
+    typeId: uuid("type_id")
+      .notNull()
+      .references(() => equipmentTypes.id, { onDelete: "restrict" }),
+    /** Field id -> value (string, number or null). Files are in `employee_equipment_files`. */
+    values: jsonb("values").notNull().default({}),
+    handedOutOn: date("handed_out_on"),
+    returnedOn: date("returned_on"),
+    notes: text("notes").notNull().default(""),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index("employee_equipment_employee_idx").on(t.employeeId), index("employee_equipment_type_idx").on(t.typeId)],
+);
+
+/** Files of a "files" field of an equipment item (invoices, photos, ...). Stored in the database like documents. */
+export const employeeEquipmentFiles = pgTable(
+  "employee_equipment_files",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    itemId: uuid("item_id")
+      .notNull()
+      .references(() => employeeEquipment.id, { onDelete: "cascade" }),
+    fieldId: text("field_id").notNull(),
+    fileName: text("file_name").notNull(),
+    contentType: text("content_type").notNull(),
+    sizeBytes: integer("size_bytes").notNull(),
+    content: bytea("content").notNull(),
+    uploadedBy: uuid("uploaded_by").references(() => users.id, { onDelete: "set null" }),
+    uploadedAt: timestamp("uploaded_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("employee_equipment_files_item_idx").on(t.itemId)],
 );

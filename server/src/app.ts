@@ -16,6 +16,7 @@ import { HttpError } from "./lib/errors.js";
 import { adminRoutes } from "./routes/admin.js";
 import { authRoutes } from "./routes/auth.js";
 import { employeeRoutes } from "./routes/employees.js";
+import { equipmentRoutes } from "./routes/equipment.js";
 import { setupRoutes } from "./routes/setup.js";
 
 export const VERSION: string = pkg.version;
@@ -95,6 +96,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(authRoutes);
   await app.register(adminRoutes);
   await app.register(employeeRoutes);
+  await app.register(equipmentRoutes);
 
   // The built web app (web/dist). Unknown non-API GET routes fall back to
   // index.html so the client-side router can handle them.

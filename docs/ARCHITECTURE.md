@@ -141,6 +141,44 @@ anyone has an account.
 - Once Microsoft sign-in works, the admin can turn off password sign-in. If
   Entra ever breaks: `sudo tikklok enable-local-login` on the server.
 
+### Equipment
+
+- `equipment_types` holds the kinds of equipment with their fields as JSON
+  (`EquipmentField[]` in `shared/src/equipment.ts`): label, kind (`text`,
+  `longtext`, `number`, `date`, `files`) and required. The server gives every
+  field a stable id; renaming keeps the data, the kind of a saved field cannot
+  change, and a removed field's values are hidden and dropped on the next save.
+- `employee_equipment` holds an item per employee with `values` (field id →
+  value, checked against the type on every save), hand-out and return dates
+  and notes. Files of a `files` field are in `employee_equipment_files`
+  (PostgreSQL, served as `application/octet-stream` attachments, like documents).
+- A type with items cannot be deleted; it can be turned off so it is no longer
+  handed out. Every change is audited with field labels, before → after.
+
+### Counters and the payroll export
+
+- Counters are a fixed list in `shared/src/employees.ts` (`COUNTER_TYPES`), not
+  something users create. Each counter has the **payroll code** (salary code)
+  that the social secretariat uses, because TikKlok will produce the monthly
+  payroll export (roadmap 0.5) and the codes must match theirs exactly. Only
+  add a counter once its code is confirmed.
+- Every employee has every counter for each calendar year. HR or an admin
+  (`employees.counters`) only sets the **start balance** at the beginning of
+  the year; requested, approved and remaining follow from leave requests.
+  `employee_counters` stores one row per employee, counter and year; no row
+  means a start balance of 0.
+- The payroll export to keep supporting is the social secretariat's
+  `RegisterTime` XML, one file per month:
+  - `CreationDate`, `DateRange` (`From`, `To`) and `CostCenterType`;
+  - per contract a `ContractEntry` with a `ContractLogicalKey` (`OfficeCode`,
+    `FunctionalNumber`, `InternalNumber`, `ContractNumber`). These numbers
+    still have to be added to the employee's administrative data;
+  - per day a `DateEntry` with one or more `Calendar` lines: `SalaryCode`
+    (inside `CombinedSalaryCode`), `PaymentCode` and `NumberOfHours` (hours
+    with two decimals, also for counters kept in days).
+  - Hours worked use salary code `0000` (`0009` on Saturday, `0012` on
+    Sunday, `0015` on a public holiday); leave uses the counter's payroll code.
+
 ### Sessions
 
 - A random 256-bit token in the cookie `tikklok_sid` (HttpOnly, Secure,

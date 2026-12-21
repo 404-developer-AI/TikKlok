@@ -47,8 +47,8 @@ export const PERMISSIONS = [
   {
     key: "employees.counters",
     group: "Employees",
-    label: "Manage counters",
-    description: "Add and change leave and hour counters of an employee.",
+    label: "Set counter start balances",
+    description: "Set the start balance of an employee's counters at the beginning of the year.",
     requires: ["employees.view"],
   },
   {
@@ -64,6 +64,27 @@ export const PERMISSIONS = [
     label: "Manage documents",
     description: "Upload and delete documents of an employee.",
     requires: ["employees.documents.view"],
+  },
+  {
+    key: "equipment.view",
+    group: "Employees",
+    label: "View equipment",
+    description: "The equipment an employee has in use or gave back, with its files.",
+    requires: ["employees.view"],
+  },
+  {
+    key: "equipment.manage",
+    group: "Employees",
+    label: "Manage equipment",
+    description: "Hand out, change and take back equipment of an employee, and upload its files such as invoices.",
+    requires: ["equipment.view"],
+  },
+  {
+    key: "equipment.types",
+    group: "Administration",
+    label: "Manage equipment types",
+    description: "Create equipment types (car, phone, ...) and choose their fields.",
+    requires: ["equipment.view"],
   },
   {
     key: "users.view",

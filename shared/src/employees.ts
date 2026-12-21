@@ -39,6 +39,37 @@ export const COUNTER_UNITS = [
 export type EmploymentType = (typeof EMPLOYMENT_TYPES)[number]["value"];
 export type CounterUnit = (typeof COUNTER_UNITS)[number]["value"];
 
+/**
+ * The counters every employee has, one per calendar year. The payroll code is
+ * the salary code the social secretariat expects in the monthly payroll export
+ * (`RegisterTime` XML, see docs/ARCHITECTURE.md). Only add a counter here once
+ * its payroll code is confirmed; never change the `key` of a released counter.
+ */
+export const COUNTER_TYPES = [
+  { key: "statutory_holiday", label: "Statutory holiday", payrollCode: "0409", unit: "hours" },
+  { key: "carried_holiday_y1", label: "Carried-over statutory holiday after suspension (year −1)", payrollCode: "0498", unit: "hours" },
+  { key: "carried_holiday_y2", label: "Carried-over statutory holiday after suspension (year −2)", payrollCode: "0497", unit: "hours" },
+  { key: "paid_public_holiday", label: "Paid public holiday", payrollCode: "0450", unit: "days" },
+  { key: "paid_compensatory_rest", label: "Paid compensatory rest", payrollCode: "0430", unit: "hours" },
+  { key: "short_leave", label: "Short leave (family events)", payrollCode: "0440", unit: "hours" },
+  { key: "family_leave", label: "Family leave", payrollCode: "0706", unit: "hours" },
+  { key: "paternity_leave", label: "Paternity leave (RIZIV)", payrollCode: "0708", unit: "hours" },
+  { key: "authorized_absence", label: "Authorized absence", payrollCode: "0640", unit: "hours" },
+  { key: "unauthorized_absence", label: "Unauthorized absence", payrollCode: "0641", unit: "hours" },
+  { key: "sickness", label: "Sickness", payrollCode: "99zz", unit: "hours" },
+  { key: "work_accident", label: "Work accident", payrollCode: "99ao", unit: "hours" },
+] as const satisfies readonly { key: string; label: string; payrollCode: string; unit: CounterUnit }[];
+
+export type CounterTypeKey = (typeof COUNTER_TYPES)[number]["key"];
+
+/** Payroll codes for hours worked (no counter). */
+export const PAYROLL_CODES_WORKED = {
+  day: "0000",
+  publicHoliday: "0015",
+  saturday: "0009",
+  sunday: "0012",
+} as const;
+
 export function labelOf(list: readonly { value: string; label: string }[], value: string | null | undefined): string {
   return list.find((i) => i.value === value)?.label ?? "—";
 }
@@ -112,11 +143,12 @@ export interface EmployeeDetail {
 }
 
 export interface CounterDto {
-  id: string;
-  name: string;
+  type: CounterTypeKey;
+  label: string;
+  payrollCode: string;
   unit: CounterUnit;
-  periodStart: string;
-  periodEnd: string;
+  year: number;
+  /** Set by HR or an admin at the start of the year; 0 until then. */
   openingBalance: number;
   /** Filled by the leave module (planned); 0 until then. */
   requested: number;

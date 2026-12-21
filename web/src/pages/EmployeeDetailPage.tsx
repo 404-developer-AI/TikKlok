@@ -23,6 +23,7 @@ import { Alert, Dialog, Field, Icon, Loading, initials } from "../components/ui"
 import { api, errorMessage } from "../lib/api";
 import { can } from "../lib/auth";
 import { formatWhen } from "../lib/format";
+import { EquipmentSection } from "./EmployeeEquipment";
 
 interface Section {
   path: string;
@@ -35,6 +36,7 @@ const SECTIONS: Section[] = [
   { path: "personal", label: "Personal data", icon: "person" },
   { path: "administrative", label: "Administrative data", icon: "badge" },
   { path: "counters", label: "Counters", icon: "bar_chart" },
+  { path: "equipment", label: "Equipment", icon: "devices", permission: "equipment.view" },
   { path: "documents", label: "Documents", icon: "description", permission: "employees.documents.view" },
 ];
 
@@ -92,6 +94,12 @@ export function EmployeeDetailPage({ me }: { me: MeResponse }) {
               element={<AdministrativeSection employee={e} canEdit={can(me, "employees.edit")} canSensitive={can(me, "employees.sensitive")} />}
             />
             <Route path="counters" element={<CountersSection employeeId={e.id} canManage={can(me, "employees.counters")} />} />
+            {can(me, "equipment.view") && (
+              <Route
+                path="equipment"
+                element={<EquipmentSection employeeId={e.id} canManage={can(me, "equipment.manage")} canManageTypes={can(me, "equipment.types")} />}
+              />
+            )}
             {can(me, "employees.documents.view") && (
               <Route path="documents" element={<DocumentsSection employeeId={e.id} canManage={can(me, "employees.documents.manage")} />} />
             )}
@@ -374,25 +382,32 @@ function fmt(n: number) {
 }
 
 function CountersSection({ employeeId, canManage }: { employeeId: string; canManage: boolean }) {
+  const [year, setYear] = useState(() => new Date().getFullYear());
   const counters = useQuery({
-    queryKey: ["counters", employeeId],
-    queryFn: () => api.get<CounterDto[]>(`/api/employees/${employeeId}/counters`),
+    queryKey: ["counters", employeeId, year],
+    queryFn: () => api.get<CounterDto[]>(`/api/employees/${employeeId}/counters?year=${year}`),
   });
-  const [editing, setEditing] = useState<CounterDto | "new" | null>(null);
+  const [editing, setEditing] = useState<CounterDto | null>(null);
 
   return (
     <>
       <div className="card-header">
         <div>
           <h5 style={{ margin: 0 }}>Counters</h5>
-          <div className="muted small">Leave and hour balances per period. Requested and approved amounts fill in once leave requests exist.</div>
+          <div className="muted small">
+            Leave balances for the calendar year. {canManage ? "Set the start balance at the beginning of the year." : ""} Requested and approved
+            amounts fill in once leave requests exist.
+          </div>
         </div>
-        {canManage && (
-          <button className="btn btn-secondary" onClick={() => setEditing("new")}>
-            <Icon name="add" />
-            Add counter
+        <div className="year-switch">
+          <button className="btn btn-ghost" aria-label="Previous year" onClick={() => setYear(year - 1)}>
+            <Icon name="chevron_left" />
           </button>
-        )}
+          <b>{year}</b>
+          <button className="btn btn-ghost" aria-label="Next year" onClick={() => setYear(year + 1)}>
+            <Icon name="chevron_right" />
+          </button>
+        </div>
       </div>
       {counters.error && <Alert kind="error">{errorMessage(counters.error)}</Alert>}
       {counters.isLoading ? (
@@ -402,9 +417,9 @@ function CountersSection({ employeeId, canManage }: { employeeId: string; canMan
           <table className="table">
             <thead>
               <tr>
-                <th>Name</th>
-                <th className="hide-mobile">Period</th>
-                <th className="num">Opening</th>
+                <th>Counter</th>
+                <th className="hide-mobile">Payroll code</th>
+                <th className="num">Start</th>
                 <th className="num hide-mobile">Requested</th>
                 <th className="num hide-mobile">Approved</th>
                 <th className="num">Remaining</th>
@@ -413,10 +428,10 @@ function CountersSection({ employeeId, canManage }: { employeeId: string; canMan
             </thead>
             <tbody>
               {counters.data?.map((c) => (
-                <tr key={c.id} className={canManage ? "clickable" : undefined} onClick={() => canManage && setEditing(c)}>
-                  <td>{c.name}</td>
-                  <td className="hide-mobile" style={{ whiteSpace: "nowrap" }}>
-                    {c.periodStart} – {c.periodEnd}
+                <tr key={c.type} className={canManage ? "clickable" : undefined} onClick={() => canManage && setEditing(c)}>
+                  <td>{c.label}</td>
+                  <td className="hide-mobile">
+                    <code>{c.payrollCode}</code>
                   </td>
                   <td className="num">{fmt(c.openingBalance)}</td>
                   <td className="num hide-mobile">{fmt(c.requested)}</td>
@@ -427,40 +442,28 @@ function CountersSection({ employeeId, canManage }: { employeeId: string; canMan
                   <td>{labelOf(COUNTER_UNITS, c.unit)}</td>
                 </tr>
               ))}
-              {counters.data?.length === 0 && (
-                <tr>
-                  <td colSpan={7} className="empty">
-                    No counters yet.
-                  </td>
-                </tr>
-              )}
             </tbody>
           </table>
         </div>
       )}
-      {editing && <CounterDialog employeeId={employeeId} counter={editing === "new" ? null : editing} onClose={() => setEditing(null)} />}
+      {editing && <StartBalanceDialog employeeId={employeeId} counter={editing} onClose={() => setEditing(null)} />}
     </>
   );
 }
 
-function CounterDialog({ employeeId, counter, onClose }: { employeeId: string; counter: CounterDto | null; onClose: () => void }) {
+function StartBalanceDialog({ employeeId, counter, onClose }: { employeeId: string; counter: CounterDto; onClose: () => void }) {
   const queryClient = useQueryClient();
-  const year = new Date().getFullYear();
-  const [form, setForm] = useState({
-    name: counter?.name ?? "",
-    unit: counter?.unit ?? "days",
-    periodStart: counter?.periodStart ?? `${year}-01-01`,
-    periodEnd: counter?.periodEnd ?? `${year}-12-31`,
-    openingBalance: counter ? String(counter.openingBalance) : "0",
-  });
+  const [value, setValue] = useState(String(counter.openingBalance));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const parsed = Number(value.trim().replace(",", "."));
+  const valid = value.trim() !== "" && Number.isFinite(parsed);
 
-  async function run(action: () => Promise<unknown>) {
+  async function save() {
     setBusy(true);
     setError(null);
     try {
-      await action();
+      await api.put(`/api/employees/${employeeId}/counters/${counter.type}/${counter.year}`, { openingBalance: parsed });
       await queryClient.invalidateQueries({ queryKey: ["counters", employeeId] });
       onClose();
     } catch (err) {
@@ -469,42 +472,31 @@ function CounterDialog({ employeeId, counter, onClose }: { employeeId: string; c
     }
   }
 
-  const body = () => ({ ...form, openingBalance: Number(form.openingBalance.replace(",", ".")) });
-  const base = `/api/employees/${employeeId}/counters`;
-
+  const unit = labelOf(COUNTER_UNITS, counter.unit).toLowerCase();
   return (
     <Dialog
-      title={counter ? counter.name : "Add counter"}
+      title={`${counter.label} ${counter.year}`}
       onClose={onClose}
       footer={
         <>
-          {counter && (
-            <button className="btn btn-danger" disabled={busy} onClick={() => run(() => api.del(`${base}/${counter.id}`))}>
-              Delete
-            </button>
-          )}
           <span className="spacer" />
           <button className="btn btn-secondary" onClick={onClose}>
             Cancel
           </button>
-          <button
-            className="btn btn-primary"
-            disabled={busy || !form.name.trim()}
-            onClick={() => run(() => (counter ? api.put(`${base}/${counter.id}`, body()) : api.post(base, body())))}
-          >
+          <button className="btn btn-primary" disabled={busy || !valid} onClick={save}>
             {busy ? "Saving…" : "Save"}
           </button>
         </>
       }
     >
       {error && <Alert kind="error">{error}</Alert>}
-      <div className="grid-2">
-        <TextInput id="c-name" label="Name" value={form.name} onChange={(v) => setForm({ ...form, name: v })} placeholder="Statutory holiday" />
-        <SelectInput id="c-unit" label="Unit" value={form.unit} options={COUNTER_UNITS} onChange={(v) => setForm({ ...form, unit: (v || "days") as typeof form.unit })} />
-        <TextInput id="c-start" label="Period from" type="date" value={form.periodStart} onChange={(v) => setForm({ ...form, periodStart: v })} />
-        <TextInput id="c-end" label="Period until" type="date" value={form.periodEnd} onChange={(v) => setForm({ ...form, periodEnd: v })} />
-        <TextInput id="c-open" label="Opening balance" value={form.openingBalance} onChange={(v) => setForm({ ...form, openingBalance: v })} hint="The balance at the start of the period." />
-      </div>
+      <TextInput
+        id="c-open"
+        label={`Start balance (${unit})`}
+        value={value}
+        onChange={setValue}
+        hint={`The balance on 1 January ${counter.year}. Payroll code ${counter.payrollCode}.`}
+      />
     </Dialog>
   );
 }

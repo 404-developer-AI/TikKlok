@@ -114,8 +114,8 @@ async function seedDemo(): Promise<void> {
         .values({ userId: u!.id, ...p.employee, weeklyHours: 38, language: "nl", country: "Belgium", city: "Example City" })
         .returning({ id: schema.employees.id });
       await db.insert(schema.employeeCounters).values([
-        { employeeId: e!.id, name: "Statutory holiday", unit: "days", periodStart: `${year}-01-01`, periodEnd: `${year}-12-31`, openingBalance: 20 },
-        { employeeId: e!.id, name: "Reduction of working time", unit: "hours", periodStart: `${year}-01-01`, periodEnd: `${year}-12-31`, openingBalance: 45.6 },
+        { employeeId: e!.id, counterType: "statutory_holiday", year, openingBalance: 152 },
+        { employeeId: e!.id, counterType: "paid_public_holiday", year, openingBalance: 10 },
       ]);
     }
     console.log(`  ${p.email}  (${p.role}${p.employee ? ", employee" : ""})`);

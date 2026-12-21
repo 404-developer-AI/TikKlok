@@ -27,7 +27,7 @@ export const BUILT_IN_ROLES: readonly BuiltInRoleDef[] = [
     key: "employer",
     name: "Employer",
     description: "Runs the company: sees all employees and approves their requests.",
-    permissions: ["employees.view", "employees.documents.view", "users.view", "audit.view"],
+    permissions: ["employees.view", "employees.documents.view", "equipment.view", "users.view", "audit.view"],
   },
   {
     key: "hr",
@@ -41,6 +41,9 @@ export const BUILT_IN_ROLES: readonly BuiltInRoleDef[] = [
       "employees.counters",
       "employees.documents.view",
       "employees.documents.manage",
+      "equipment.view",
+      "equipment.manage",
+      "equipment.types",
       "users.view",
       "users.manage",
     ],

@@ -3,7 +3,7 @@
  * counters and documents. Only imported people get access to TikKlok.
  */
 import {
-  COUNTER_UNITS,
+  COUNTER_TYPES,
   EMPLOYMENT_TYPES,
   GENDERS,
   LANGUAGES,
@@ -93,15 +93,19 @@ const SensitiveBody = z.object({
   iban: text(42).refine((v) => v === "" || isValidIban(v), "This IBAN is not valid."),
 });
 
-const CounterBody = z
-  .object({
-    name: z.string().trim().min(1).max(100),
-    unit: z.enum(COUNTER_UNITS.map((u) => u.value) as [string, ...string[]]),
-    periodStart: z.iso.date(),
-    periodEnd: z.iso.date(),
-    openingBalance: z.number().min(-10000).max(10000),
-  })
-  .refine((v) => v.periodEnd >= v.periodStart, { message: "The period ends before it starts.", path: ["periodEnd"] });
+const CounterBody = z.object({
+  openingBalance: z.number().min(-10000).max(10000),
+});
+
+const CounterParams = z.object({
+  id: z.uuid(),
+  type: z.enum(COUNTER_TYPES.map((c) => c.key) as [string, ...string[]], "This counter does not exist."),
+  year: z.coerce.number().int().min(2000).max(2100),
+});
+
+const YearQuery = z.object({
+  year: z.coerce.number().int().min(2000).max(2100).optional(),
+});
 
 const ImportBody = z.object({
   userIds: z.array(z.string().min(1).max(64)).min(1).max(200),
@@ -177,21 +181,24 @@ function diff(before: Record<string, unknown>, after: Record<string, unknown>) {
   };
 }
 
-function counterDto(c: typeof schema.employeeCounters.$inferSelect): CounterDto {
-  // `requested` and `approved` come from leave requests (planned, roadmap 0.4).
-  const requested = 0;
-  const approved = 0;
-  return {
-    id: c.id,
-    name: c.name,
-    unit: c.unit as CounterDto["unit"],
-    periodStart: c.periodStart,
-    periodEnd: c.periodEnd,
-    openingBalance: c.openingBalance,
-    requested,
-    approved,
-    remaining: Math.round((c.openingBalance - approved) * 100) / 100,
-  };
+function counterDtos(year: number, rows: (typeof schema.employeeCounters.$inferSelect)[]): CounterDto[] {
+  return COUNTER_TYPES.map((t) => {
+    const openingBalance = rows.find((r) => r.counterType === t.key)?.openingBalance ?? 0;
+    // `requested` and `approved` come from leave requests (planned, roadmap 0.4).
+    const requested = 0;
+    const approved = 0;
+    return {
+      type: t.key,
+      label: t.label,
+      payrollCode: t.payrollCode,
+      unit: t.unit,
+      year,
+      openingBalance,
+      requested,
+      approved,
+      remaining: Math.round((openingBalance - approved) * 100) / 100,
+    };
+  });
 }
 
 function contentDisposition(fileName: string): string {
@@ -412,57 +419,46 @@ export const employeeRoutes: FastifyPluginAsync = async (app) => {
 
   app.get("/api/employees/:id/counters", { preHandler: requirePermission("employees.view") }, async (req): Promise<CounterDto[]> => {
     const { id } = IdParams.parse(req.params);
+    const year = YearQuery.parse(req.query).year ?? new Date().getFullYear();
     await loadEmployee(id);
     const rows = await db
       .select()
       .from(schema.employeeCounters)
-      .where(eq(schema.employeeCounters.employeeId, id))
-      .orderBy(desc(schema.employeeCounters.periodStart), schema.employeeCounters.name);
-    return rows.map(counterDto);
+      .where(and(eq(schema.employeeCounters.employeeId, id), eq(schema.employeeCounters.year, year)));
+    return counterDtos(year, rows);
   });
 
-  app.post("/api/employees/:id/counters", { preHandler: requirePermission("employees.counters") }, async (req) => {
+  // Only the start balance of a counter can be changed; the counters themselves are fixed.
+  app.put("/api/employees/:id/counters/:type/:year", { preHandler: requirePermission("employees.counters") }, async (req) => {
     await assertPermission(req.user!.id, "employees.counters");
-    const { id } = IdParams.parse(req.params);
-    const body = CounterBody.parse(req.body);
+    const { id, type, year } = CounterParams.parse(req.params);
+    const { openingBalance } = CounterBody.parse(req.body);
     await loadEmployee(id);
-    const [row] = await db.insert(schema.employeeCounters).values({ ...body, employeeId: id }).returning();
-    await audit(req, "employee.counter_created", { type: "employee", id }, { counterId: row!.id, ...body });
-    return counterDto(row!);
-  });
-
-  app.put("/api/employees/:id/counters/:subId", { preHandler: requirePermission("employees.counters") }, async (req) => {
-    await assertPermission(req.user!.id, "employees.counters");
-    const { id, subId } = SubParams.parse(req.params);
-    const body = CounterBody.parse(req.body);
-    const [old] = await db
+    const key = and(
+      eq(schema.employeeCounters.employeeId, id),
+      eq(schema.employeeCounters.counterType, type),
+      eq(schema.employeeCounters.year, year),
+    );
+    const [old] = await db.select().from(schema.employeeCounters).where(key);
+    const before = old?.openingBalance ?? 0;
+    if (old) {
+      await db.update(schema.employeeCounters).set({ openingBalance, updatedAt: new Date() }).where(key);
+    } else {
+      await db.insert(schema.employeeCounters).values({ employeeId: id, counterType: type, year, openingBalance });
+    }
+    if (before !== openingBalance) {
+      await audit(req, "employee.counter_changed", { type: "employee", id }, {
+        counter: type,
+        year,
+        before: { openingBalance: before },
+        after: { openingBalance },
+      });
+    }
+    const rows = await db
       .select()
       .from(schema.employeeCounters)
-      .where(and(eq(schema.employeeCounters.id, subId), eq(schema.employeeCounters.employeeId, id)));
-    if (!old) throw notFound("Counter not found.");
-    const [row] = await db
-      .update(schema.employeeCounters)
-      .set({ ...body, updatedAt: new Date() })
-      .where(eq(schema.employeeCounters.id, subId))
-      .returning();
-    const { name, unit, periodStart, periodEnd, openingBalance } = old;
-    await audit(req, "employee.counter_changed", { type: "employee", id }, {
-      counterId: subId,
-      ...diff({ name, unit, periodStart, periodEnd, openingBalance }, body),
-    });
-    return counterDto(row!);
-  });
-
-  app.delete("/api/employees/:id/counters/:subId", { preHandler: requirePermission("employees.counters") }, async (req) => {
-    await assertPermission(req.user!.id, "employees.counters");
-    const { id, subId } = SubParams.parse(req.params);
-    const [row] = await db
-      .delete(schema.employeeCounters)
-      .where(and(eq(schema.employeeCounters.id, subId), eq(schema.employeeCounters.employeeId, id)))
-      .returning();
-    if (!row) throw notFound("Counter not found.");
-    await audit(req, "employee.counter_deleted", { type: "employee", id }, { counterId: subId, name: row.name });
-    return { ok: true };
+      .where(and(eq(schema.employeeCounters.employeeId, id), eq(schema.employeeCounters.year, year)));
+    return counterDtos(year, rows).find((c) => c.type === type)!;
   });
 
   // --- Documents ----------------------------------------------------------

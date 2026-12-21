@@ -26,6 +26,7 @@ Status: ✅ done · 🔨 in progress · ⏳ planned · ❓ to decide
 - ⏳ Scope: an employer or HR user acts on all employees or on the members of their groups
 - ⏳ Effective permissions on the user page, with where each comes from
 - ✅ Employees: import from Entra ID (Microsoft Graph), personal and administrative data, encrypted sensitive fields, counters, documents
+- ✅ Equipment per employee, with equipment types and fields defined by the organization
 - ⏳ Employee self-service: an employee sees (and partly edits) their own data
 - ⏳ Organization settings: time zone (default Europe/Brussels), working week, public holidays
 - ⏳ Keep imported employees in sync with Entra ID (name, job title, disabled accounts); groups from Entra ID
@@ -42,7 +43,8 @@ Status: ✅ done · 🔨 in progress · ⏳ planned · ❓ to decide
 
 ## 0.4 — Leave ⏳ (scope to discuss)
 
-- ⏳ Leave types and yearly balances
+- ✅ Counters with payroll codes and a yearly start balance
+- ⏳ Leave types linked to the counters
 - ⏳ Requests by employees, approval by employer or HR
 - ⏳ Team calendar
 - ❓ E-mail notifications (Microsoft Graph or SMTP)
@@ -50,7 +52,10 @@ Status: ✅ done · 🔨 in progress · ⏳ planned · ❓ to decide
 
 ## 0.5 — Reporting ⏳
 
-- ⏳ Monthly hours per employee, exports for payroll (CSV/Excel)
+- ⏳ Monthly hours per employee
+- ⏳ Payroll export in the social secretariat's `RegisterTime` XML format (salary codes per day and contract; see ARCHITECTURE.md)
+- ⏳ Contract numbers for the payroll export in the employee's administrative data
+- ❓ Recuperation (overtime taken as time off): no payroll code yet; decide how it is exported
 - ⏳ Leave balances and usage
 
 ## Later / to decide ❓

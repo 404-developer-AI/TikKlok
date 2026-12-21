@@ -27,6 +27,7 @@ const MAIN: NavItem[] = [
 const ADMIN: NavItem[] = [
   { to: "/admin/users", label: "Users", icon: "group", permission: "users.view" },
   { to: "/admin/roles", label: "Roles", icon: "admin_panel_settings", permission: "roles.manage" },
+  { to: "/admin/equipment-types", label: "Equipment types", icon: "devices", permission: "equipment.types" },
   { to: "/admin/audit", label: "Audit log", icon: "history", permission: "audit.view" },
   { to: "/admin/settings", label: "Settings", icon: "settings", permission: "settings.manage" },
 ];
@@ -44,9 +45,16 @@ export function Layout({ me }: { me: MeResponse }) {
   const admin = ADMIN.filter(allowed);
 
   async function signOut() {
-    await api.post("/api/auth/logout");
-    queryClient.clear();
-    navigate("/login");
+    try {
+      await api.post("/api/auth/logout");
+    } finally {
+      // Drop every cached query except "me", then mark the user as signed out.
+      // Clearing alone leaves the mounted "me" observer with the old user, so
+      // /login would redirect straight back to the app.
+      queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== "me" });
+      queryClient.setQueryData(["me"], null);
+      navigate("/login", { replace: true });
+    }
   }
 
   return (

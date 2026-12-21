@@ -62,10 +62,10 @@ Local development needs PostgreSQL and a `.env` (see `.env.example`).
 
 ## Code map
 
-- `shared/src` — permission catalog, built-in roles, API types (imported as `@tikklok/shared`)
+- `shared/src` — permission catalog, built-in roles, API types, counters and equipment types (imported as `@tikklok/shared`)
 - `server/src/app.ts` — Fastify, CSP, CSRF header check, error handler, static web
 - `server/src/auth/` — `session.ts`, `password.ts`, `entra.ts`, `graph.ts` (Microsoft Graph), `rbac.ts`
-- `server/src/routes/` — `setup.ts`, `auth.ts`, `admin.ts`, `employees.ts`; add one file per feature area
+- `server/src/routes/` — `setup.ts`, `auth.ts`, `admin.ts`, `employees.ts`, `equipment.ts`; add one file per feature area
 - `server/src/lib/` — `settings.ts` (typed settings), `audit.ts`, `crypto.ts`, `errors.ts`
 - `server/src/cli.ts` — maintenance commands used by `tikklok` on the server
 - `web/src/pages/` — one file per screen; `web/src/lib/api.ts` adds the CSRF header
