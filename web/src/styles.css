@@ -505,3 +505,9 @@ pre.code { background: #1c1917; color: #f5f5f4; border-radius: var(--radius); fo
 .holiday-sync-list li { display: flex; align-items: center; gap: 12px; padding: 2px 0; }
 .holiday-sync-date { width: 96px; flex-shrink: 0; font-variant-numeric: tabular-nums; }
 .holiday-sync-name { flex: 1; min-width: 0; }
+
+/* Payroll export */
+.payroll-bar { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.payroll-month { display: flex; flex-direction: column; gap: 4px; }
+.payroll-problems { margin: 6px 0 0; padding-left: 18px; }
+.payroll-problem + .payroll-problem { margin-top: 2px; }

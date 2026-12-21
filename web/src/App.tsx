@@ -16,6 +16,7 @@ import { HomePage } from "./pages/HomePage";
 import { LeavePage } from "./pages/LeavePage";
 import { LoginPage } from "./pages/LoginPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
+import { PayrollPage } from "./pages/PayrollPage";
 import { PlanningPage } from "./pages/PlanningPage";
 import { ProfilePage } from "./pages/ProfilePage";
 import { RolesPage } from "./pages/RolesPage";
@@ -78,6 +79,7 @@ function AppRoutes() {
           <Route path="time/:employeeId" element={<TimesheetPage me={user} />} />
           <Route path="leave" element={can(user, "leave.request") || can(user, "leave.view") ? <LeavePage me={user} /> : <NotFoundPage />} />
           <Route path="planning" element={guard("planning.view", <PlanningPage me={user} />)} />
+          <Route path="payroll" element={guard("payroll.export", <PayrollPage />)} />
           <Route path="admin/users" element={guard("users.view", <UsersPage me={user} />)} />
           <Route path="admin/roles" element={guard("roles.manage", <RolesPage />)} />
           <Route path="admin/equipment-types" element={guard("equipment.types", <EquipmentTypesPage />)} />

@@ -61,8 +61,8 @@ Status: ✅ done · 🔨 in progress · ⏳ planned · ❓ to decide
 ## 0.5 — Reporting ⏳
 
 - ⏳ Monthly hours per employee
-- ⏳ Payroll export in the social secretariat's `RegisterTime` XML format (salary codes per day and contract; see ARCHITECTURE.md)
-- ⏳ Contract numbers for the payroll export in the employee's administrative data
+- ✅ Payroll export in the social secretariat's `RegisterTime` XML format and as a PDF, only for fully approved months (see ARCHITECTURE.md)
+- ✅ Contract numbers for the payroll export in the employee's administrative data
 - ✅ Overtime adds to the recuperation counter, short time takes from it (approved days, to the minute)
 - ⏳ Leave balances and usage
 

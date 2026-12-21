@@ -54,6 +54,10 @@ const PERMISSIONS_NL: Record<PermissionKey, { label: string; description: string
     label: "Feestdagen naar agenda's syncen",
     description: "De feestdagen op werkdagen zien die nog niet in de agenda van werknemers staan, en ze toevoegen.",
   },
+  "payroll.export": {
+    label: "Prestaties exporteren voor de loonverwerking",
+    description: "De goedgekeurde prestaties van een maand exporteren voor de werknemers die je kiest, als loon-XML of als PDF.",
+  },
   "employees.documents.view": { label: "Documenten bekijken", description: "De documenten van een werknemer bekijken en downloaden." },
   "employees.documents.manage": { label: "Documenten beheren", description: "Documenten van een werknemer uploaden en verwijderen." },
   "equipment.view": {

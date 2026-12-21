@@ -204,17 +204,29 @@ anyone has an account.
   *added* on the employee's counters. What active rules will still release
   in a year (future release days, capped by the maximum) is `locked` on the
   counter: shown, but not part of *remaining*.
-- The payroll export to keep supporting is the social secretariat's
-  `RegisterTime` XML, one file per month:
-  - `CreationDate`, `DateRange` (`From`, `To`) and `CostCenterType`;
-  - per contract a `ContractEntry` with a `ContractLogicalKey` (`OfficeCode`,
-    `FunctionalNumber`, `InternalNumber`, `ContractNumber`). These numbers
-    still have to be added to the employee's administrative data;
-  - per day a `DateEntry` with one or more `Calendar` lines: `SalaryCode`
-    (inside `CombinedSalaryCode`), `PaymentCode` and `NumberOfHours` (hours
-    with two decimals, also for counters kept in days).
-  - Hours worked use salary code `0000` (`0009` on Saturday, `0012` on
-    Sunday, `0015` on a public holiday); leave uses the counter's payroll code.
+- **Payroll export** (`payroll.export`, page *Export*,
+  `server/src/payroll/export.ts`): one month for the employees the user
+  ticks, as the social secretariat's `RegisterTime` XML or as a PDF overview
+  (pdfkit, standard fonts). It is refused (409 with a list of problems per
+  employee) unless, for every ticked employee, every day of the month that
+  needs approval (planned, worked, clocked or with leave) is approved and the
+  internal number is filled in, and the office code and functional number are
+  set under *Settings → Payroll export* (`settings.payrollExport`). Each
+  export is audited (`payroll.exported`).
+  - XML: `CreationDate`, `DateRange` (`From`, `To`) and `CostCenterType`;
+    per employee a `ContractEntry` with a `ContractLogicalKey` (`OfficeCode`,
+    `FunctionalNumber` from the settings; `InternalNumber`, `ContractNumber`
+    from the employee's administrative data); per day a `DateEntry` with
+    one or more `Calendar` lines: `SalaryCode` (inside `CombinedSalaryCode`),
+    `PaymentCode` `0` and `NumberOfHours` (two decimals). CRLF line ends,
+    like the files the social secretariat produces.
+  - Per planned working day: the approved leave per counter payroll code and
+    `0000` for the rest of the planned time (leave on a counter without a
+    code, recuperation, stays in `0000`), so every day adds up to the planned
+    hours. Overtime and short time only go to the recuperation counter; work
+    outside the planning is not exported. A public holiday on a planned
+    weekday is `0450` with that weekday's planned hours. Days without
+    planning or holiday are left out.
 
 ### Sessions
 

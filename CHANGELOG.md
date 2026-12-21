@@ -8,6 +8,13 @@ versions move to [docs/CHANGELOG-ARCHIVE.md](docs/CHANGELOG-ARCHIVE.md).
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-21
+
+### Added
+
+- **Payroll export** (page *Export*): pick a month, tick the employees and download the approved hours as the social secretariat's XML or as a PDF. Per planned working day it holds the leave per payroll code and the rest of the planned time as worked (0000); a public holiday on a working day is 0450. The export is only made when the whole month is approved for every ticked employee; otherwise it says, per employee, what is missing (for example which days are not approved yet). New permission `payroll.export` (HR role).
+- *Settings → Payroll export*: the company's office code and functional number. *Employees → the employee → Administrative data*: the internal number and contract number for the export.
+
 ## [0.7.0] - 2026-12-21
 
 ### Changed
@@ -23,13 +30,7 @@ versions move to [docs/CHANGELOG-ARCHIVE.md](docs/CHANGELOG-ARCHIVE.md).
 - The home page lists, per employee with a linked calendar, the public holidays on working days that are not in their calendar yet, with *Sync* per holiday, per employee or for everyone. Synced holidays leave the list.
 - New permissions `employees.calendar` and `employees.calendar.holidays` (HR role). Needs the Microsoft Graph application permission `Calendars.ReadWrite` with admin consent.
 
-## [0.5.2] - 2026-12-21
-
-### Changed
-
-- A locked counter balance now says when the next part is released and how much, on the employee's counters and on their Leave page (for example "96.00 h locked; next 8.00 h on 15/01/2027").
-
-[Unreleased]: https://github.com/404-developer-AI/TikKlok/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/404-developer-AI/TikKlok/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/404-developer-AI/TikKlok/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/404-developer-AI/TikKlok/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/404-developer-AI/TikKlok/compare/v0.5.2...v0.6.0
-[0.5.2]: https://github.com/404-developer-AI/TikKlok/compare/v0.5.1...v0.5.2

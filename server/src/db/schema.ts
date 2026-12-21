@@ -189,6 +189,9 @@ export const employees = pgTable("employees", {
 
   // Administrative data
   employeeNumber: text("employee_number").notNull().default(""),
+  /** Payroll export (`ContractLogicalKey`): internal number and contract number at the social secretariat. */
+  payrollInternalNumber: text("payroll_internal_number").notNull().default(""),
+  payrollContractNumber: text("payroll_contract_number").notNull().default("1"),
   employmentType: text("employment_type").notNull().default(""),
   jobTitle: text("job_title").notNull().default(""),
   department: text("department").notNull().default(""),

@@ -3,6 +3,12 @@
 Versions older than the three most recent ones, moved here from
 [CHANGELOG.md](../CHANGELOG.md). Newest first, same format.
 
+## [0.5.2] - 2026-12-21
+
+### Changed
+
+- A locked counter balance now says when the next part is released and how much, on the employee's counters and on their Leave page (for example "96.00 h locked; next 8.00 h on 15/01/2027").
+
 ## [0.5.1] - 2026-12-21
 
 ### Added
@@ -138,6 +144,7 @@ Do not install this version; use 0.2.1.
 - CI: typecheck, build, check that migrations match the schema, check for real e-mail addresses and secrets, gitleaks.
 - Documentation: architecture, deployment, roadmap, changelog, CLAUDE.md.
 
+[0.5.2]: https://github.com/404-developer-AI/TikKlok/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/404-developer-AI/TikKlok/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/404-developer-AI/TikKlok/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/404-developer-AI/TikKlok/compare/v0.3.0...v0.4.0

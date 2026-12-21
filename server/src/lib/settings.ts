@@ -3,6 +3,8 @@ import {
   DEFAULT_IP_BLOCKING,
   type ClockRulesSettings,
   DEFAULT_LEAVE_MAIL,
+  DEFAULT_PAYROLL_EXPORT,
+  type PayrollExportSettings,
   DEFAULT_TIME_CLOCK,
   type IpBlockingSettings,
   type LeaveMailSettings,
@@ -49,6 +51,7 @@ export const DEFAULTS = {
   timeClock: DEFAULT_TIME_CLOCK,
   leaveMail: DEFAULT_LEAVE_MAIL,
   clockRules: DEFAULT_CLOCK_RULES,
+  payrollExport: DEFAULT_PAYROLL_EXPORT,
 };
 
 type SettingsMap = {
@@ -58,6 +61,7 @@ type SettingsMap = {
   timeClock: TimeClockSettings;
   leaveMail: LeaveMailSettings;
   clockRules: ClockRulesSettings;
+  payrollExport: PayrollExportSettings;
 };
 type SettingKey = keyof SettingsMap;
 

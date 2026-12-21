@@ -128,6 +128,10 @@ export interface EmployeePersonal {
 
 export interface EmployeeAdministrative {
   employeeNumber: string;
+  /** Payroll export: the employee's internal number at the social secretariat. */
+  payrollInternalNumber: string;
+  /** Payroll export: the contract number (usually 1). */
+  payrollContractNumber: string;
   employmentType: string;
   jobTitle: string;
   department: string;

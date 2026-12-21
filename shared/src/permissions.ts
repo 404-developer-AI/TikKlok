@@ -73,6 +73,13 @@ export const PERMISSIONS = [
     requires: ["employees.view"],
   },
   {
+    key: "payroll.export",
+    group: "Employees",
+    label: "Export hours for payroll",
+    description: "Export the approved hours of a month for the employees you pick, as the payroll XML or as a PDF.",
+    requires: ["employees.view"],
+  },
+  {
     key: "employees.documents.view",
     group: "Employees",
     label: "View documents",

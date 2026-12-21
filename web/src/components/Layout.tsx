@@ -31,6 +31,7 @@ const MAIN: NavItem[] = [
   { to: "/leave", label: "leave", icon: "beach_access", permission: ["leave.request", "leave.view"], bottom: true },
   { to: "/employees", label: "employees", icon: "badge", permission: "employees.view" },
   { to: "/planning", label: "planning", icon: "calendar_month", permission: "planning.view" },
+  { to: "/payroll", label: "payroll", icon: "download", permission: "payroll.export" },
 ];
 
 const ADMIN: NavItem[] = [

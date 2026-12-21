@@ -70,6 +70,8 @@ const PersonalBody = z.object({
 const AdministrativeBody = z
   .object({
     employeeNumber: text(50),
+    payrollInternalNumber: text(10).refine((v) => v === "" || /^\d+$/.test(v), "payrollNumberDigits"),
+    payrollContractNumber: text(10).refine((v) => v === "" || /^\d+$/.test(v), "payrollNumberDigits"),
     employmentType: oneOf(EMPLOYMENT_TYPES),
     jobTitle: text(100),
     department: text(100),
@@ -154,6 +156,8 @@ function personalOf(e: EmployeeRow) {
 function administrativeOf(e: EmployeeRow) {
   return {
     employeeNumber: e.employeeNumber,
+    payrollInternalNumber: e.payrollInternalNumber,
+    payrollContractNumber: e.payrollContractNumber,
     employmentType: e.employmentType,
     jobTitle: e.jobTitle,
     department: e.department,

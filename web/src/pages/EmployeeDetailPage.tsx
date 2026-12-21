@@ -58,6 +58,11 @@ const messages = defineMessages({
     internalCommentHint: "Only for HR and management. The employee does not see this.",
     // Administrative data
     employeeNumber: "Employee number",
+    payrollTitle: "Payroll export",
+    payrollInternal: "Internal number",
+    payrollInternalHint: "The employee's number at the social secretariat.",
+    payrollContract: "Contract number",
+    payrollContractHint: "Usually 1.",
     employmentType: "Employment type",
     jobTitle: "Job title",
     department: "Department",
@@ -159,6 +164,11 @@ const messages = defineMessages({
     internalComment: "Interne opmerking",
     internalCommentHint: "Alleen voor HR en directie. De werknemer ziet dit niet.",
     employeeNumber: "Personeelsnummer",
+    payrollTitle: "Loonexport",
+    payrollInternal: "Intern nummer",
+    payrollInternalHint: "Het nummer van de werknemer bij het sociaal secretariaat.",
+    payrollContract: "Contractnummer",
+    payrollContractHint: "Meestal 1.",
     employmentType: "Soort tewerkstelling",
     jobTitle: "Functie",
     department: "Afdeling",
@@ -521,6 +531,25 @@ function AdministrativeSection({ employee, canEdit, canSensitive }: { employee: 
           <SelectInput id="a-lang" label={t("language")} value={form.language} options={cat.options("language")} onChange={set("language")} disabled={d} />
         </div>
 
+        <div className="overline section-title">{t("payrollTitle")}</div>
+        <div className="grid-2">
+          <TextInput
+            id="a-payroll-internal"
+            label={t("payrollInternal")}
+            value={form.payrollInternalNumber}
+            onChange={set("payrollInternalNumber")}
+            disabled={d}
+            hint={t("payrollInternalHint")}
+          />
+          <TextInput
+            id="a-payroll-contract"
+            label={t("payrollContract")}
+            value={form.payrollContractNumber}
+            onChange={set("payrollContractNumber")}
+            disabled={d}
+            hint={t("payrollContractHint")}
+          />
+        </div>
         <div className="overline section-title">{t("identity")}</div>
         <div className="grid-2">
           <TextInput id="a-nat" label={t("nationality")} value={form.nationality} onChange={set("nationality")} disabled={d} />

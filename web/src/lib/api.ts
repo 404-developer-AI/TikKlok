@@ -48,8 +48,33 @@ async function upload<T>(url: string, form: FormData): Promise<T> {
   return data as T;
 }
 
+/** POST that returns a file; saves it in the browser. Errors carry the JSON body like other calls. */
+async function download(url: string, body: unknown): Promise<string> {
+  const res = await fetch(url, {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "X-Requested-With": "tikklok", "X-Tikklok-Language": currentLanguage(), "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    const err = ((await res.json().catch(() => null)) ?? {}) as { error?: string; message?: string };
+    throw new ApiError(res.status, err.error ?? "error", err.message ?? `${currentLanguage() === "nl" ? "Aanvraag mislukt" : "Request failed"} (${res.status}).`, err as Record<string, unknown>);
+  }
+  const name = /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") ?? "")?.[1] ?? "export";
+  const href = URL.createObjectURL(await res.blob());
+  const a = document.createElement("a");
+  a.href = href;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(href), 10_000);
+  return name;
+}
+
 export const api = {
   upload,
+  download,
   get: <T>(url: string) => request<T>("GET", url),
   post: <T>(url: string, body?: unknown) => request<T>("POST", url, body ?? {}),
   put: <T>(url: string, body: unknown) => request<T>("PUT", url, body),

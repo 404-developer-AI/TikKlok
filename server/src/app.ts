@@ -20,6 +20,7 @@ import { employeeRoutes } from "./routes/employees.js";
 import { equipmentRoutes } from "./routes/equipment.js";
 import { accrualRoutes } from "./routes/accruals.js";
 import { calendarRoutes } from "./routes/calendar.js";
+import { payrollRoutes } from "./routes/payroll.js";
 import { planningRoutes } from "./routes/planning.js";
 import { securityRoutes } from "./routes/security.js";
 import { timeRoutes } from "./routes/time.js";
@@ -135,6 +136,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(planningRoutes);
   await app.register(accrualRoutes);
   await app.register(calendarRoutes);
+  await app.register(payrollRoutes);
   await app.register(timeRoutes);
   await app.register(leaveRoutes);
   await app.register(clockRuleRoutes);
