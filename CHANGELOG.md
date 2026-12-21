@@ -8,6 +8,8 @@ versions move to [docs/CHANGELOG-ARCHIVE.md](docs/CHANGELOG-ARCHIVE.md).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-21
+
 ### Added
 
 - **Automatic clock-out**: a clock that is still open at 22:00 closes automatically. The day is marked *Not clocked out* in Hours (highlighted row, *auto* next to the clock time) and counts no hours until the employee or HR fills in the real end time; *Approve month* skips it. The clock reminds the employee of days that are still open. Turn it off or change the time under *Planning → Time clock*.
@@ -50,14 +52,7 @@ versions move to [docs/CHANGELOG-ARCHIVE.md](docs/CHANGELOG-ARCHIVE.md).
 
 - Refused sign-ins (turned-off account, Microsoft sign-in cancelled or failed, wrong tenant or e-mail domain) are now written to the audit log as `auth.login_refused` with the reason.
 
-## [0.2.3] - 2026-12-21
-
-### Added
-
-- **Dutch** user interface. Click your name at the bottom of the menu to open *Your profile* and pick English or Nederlands; TikKlok remembers it for your account. English stays the default. Messages from the server follow the same language.
-- *Your profile* also shows the installed TikKlok version.
-
-[Unreleased]: https://github.com/404-developer-AI/TikKlok/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/404-developer-AI/TikKlok/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/404-developer-AI/TikKlok/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/404-developer-AI/TikKlok/compare/v0.2.4...v0.3.0
 [0.2.4]: https://github.com/404-developer-AI/TikKlok/compare/v0.2.3...v0.2.4
-[0.2.3]: https://github.com/404-developer-AI/TikKlok/compare/v0.2.2...v0.2.3
