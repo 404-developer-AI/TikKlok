@@ -234,7 +234,8 @@ export async function countersFor(employeeId: string, year: number): Promise<Cou
   ]);
   return COUNTER_TYPES.map((t) => {
     const openingBalance = rows.find((r) => r.counterType === t.key)?.openingBalance ?? 0;
-    const earned = t.key === "paid_public_holiday" ? replacementDays : t.key === "recuperation" ? recuperation : 0;
+    const paid = t.key === "paid_public_holiday";
+    const earned = paid ? replacementDays.days.length : t.key === "recuperation" ? recuperation : 0;
     const { requested, approved } = usage.get(t.key) ?? { requested: 0, approved: 0 };
     return {
       type: t.key,
@@ -245,6 +246,7 @@ export async function countersFor(employeeId: string, year: number): Promise<Cou
       year,
       openingBalance,
       earned,
+      ...(paid ? { earnedDays: replacementDays.days, holidaysLinked: replacementDays.linked } : {}),
       requested,
       approved,
       remaining: Math.round((openingBalance + earned - approved) * 100) / 100,

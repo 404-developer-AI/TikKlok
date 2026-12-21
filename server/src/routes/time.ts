@@ -17,7 +17,7 @@ import {
   type TimesheetDto,
   type TimesheetSummaryDto,
 } from "@tikklok/shared";
-import { and, asc, desc, eq, gte, inArray, isNotNull, or } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, or, sql } from "drizzle-orm";
 import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { assertPermission, getAccess, requireAuth, requirePermission } from "../auth/rbac.js";
@@ -210,7 +210,19 @@ export const timeRoutes: FastifyPluginAsync = async (app) => {
           });
       }
     }
-    await db.insert(schema.timePunches).values({ employeeId, at: now, kind: body.action, ip: normalizeIp(req.ip) });
+    await db.transaction(async (tx) => {
+      // Same lock as the automatic clock-out, so both cannot close the clock at once.
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${employeeId}))`);
+      const [last] = await tx
+        .select({ kind: schema.timePunches.kind, at: schema.timePunches.at })
+        .from(schema.timePunches)
+        .where(eq(schema.timePunches.employeeId, employeeId))
+        .orderBy(desc(schema.timePunches.at))
+        .limit(1);
+      const openNow = last?.kind === "in" && localParts(last.at).date === date;
+      if ((body.action === "in") === openNow) throw conflict("clockStateChanged", "clock_state_changed");
+      await tx.insert(schema.timePunches).values({ employeeId, at: now, kind: body.action, ip: normalizeIp(req.ip) });
+    });
     return clockState(employeeId);
   });
 

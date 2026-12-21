@@ -19,8 +19,14 @@ versions move to [docs/CHANGELOG-ARCHIVE.md](docs/CHANGELOG-ARCHIVE.md).
 - **Clock rules** under *Planning → Time clock*: turn a clock time into the calculation start or end, for example clocked in from 08:15 to 08:30 → 08:30, or round a late clock-in up to the next quarter. Each rule sets clock-in or clock-out, a time window, the days, a fixed time / keep the clock time / round up, down or to the nearest step, and applies to everyone, only some employees or everyone except some. The first matching rule counts; a *Try it* box shows the result for an employee and time. The time clock line in *Hours* keeps the real clock time, a manual correction always wins, and approved days keep the times they were approved with.
 - **Leave e-mails**: new requests and cancellations go to the approvers, decisions to the employee, sent with Microsoft Graph from a mailbox you choose under *Settings → Leave e-mails* (needs the application permission `Mail.Send`), with a test button.
 
+- The employee's counters show which public holidays on a day off were added to *Paid public holiday*, and say so when no holiday template is linked for the year. The *Added* column now also shows on a phone.
+
 ### Fixed
 
+- Leave on a day that was also worked, or more leave than planned, no longer counts as overtime (and so no longer adds to recuperation): leave only fills the planned time that was not worked.
+- Asking to cancel approved leave at the same moment as an approver decides can no longer create a cancellation for leave that is already cancelled.
+- Clocking out by hand at the moment of the automatic clock-out can no longer close the clock twice, and the automatic clock-out leaves approved days alone.
+- Counters and leave open on the right year around midnight on New Year's Eve (Belgian time).
 - *Approve month* also approved today while the employee was still clocked in. Today can be approved once the employee has clocked out.
 
 ## [0.3.0] - 2026-12-21

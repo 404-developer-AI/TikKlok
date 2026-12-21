@@ -25,6 +25,7 @@ import { emailOf, getUser, listUsers, tenantId } from "../auth/graph.js";
 import { assertPermission, clearAccessCache, getAccess, requirePermission } from "../auth/rbac.js";
 import { db, schema } from "../db/index.js";
 import { audit } from "../lib/audit.js";
+import { todayLocal } from "../time/model.js";
 import { countersFor } from "../leave/model.js";
 import { decrypt, encrypt } from "../lib/crypto.js";
 import { HttpError, badRequest, notFound } from "../lib/errors.js";
@@ -402,7 +403,7 @@ export const employeeRoutes: FastifyPluginAsync = async (app) => {
 
   app.get("/api/employees/:id/counters", { preHandler: requirePermission("employees.view") }, async (req): Promise<CounterDto[]> => {
     const { id } = IdParams.parse(req.params);
-    const year = YearQuery.parse(req.query).year ?? new Date().getFullYear();
+    const year = YearQuery.parse(req.query).year ?? Number(todayLocal().slice(0, 4));
     await loadEmployee(id);
     return countersFor(id, year);
   });

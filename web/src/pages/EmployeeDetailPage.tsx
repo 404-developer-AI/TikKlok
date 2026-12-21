@@ -84,6 +84,8 @@ const messages = defineMessages({
     ibanInvalid: "This IBAN is not valid.",
     // Counters
     countersIntro: "Leave balances for the calendar year.",
+    noHolidayTemplate: "No public holiday template is linked for {year}, so public holidays on a day off are not added. Link one under Planning → Employees.",
+    earnedDaysNote: "{counter} {n}: public holidays on a day off — {days}.",
     countersSetStart: "Set the start balance at the beginning of the year.",
     countersLater: "Requested and approved amounts come from leave requests and the leave entered on days in Hours.",
     previousYear: "Previous year",
@@ -178,6 +180,8 @@ const messages = defineMessages({
     nationalNumberHint: "11 cijfers",
     ibanInvalid: "Dit IBAN-nummer is niet geldig.",
     countersIntro: "Verlofsaldo's voor het kalenderjaar.",
+    noHolidayTemplate: "Er is geen feestdagentemplate gekoppeld voor {year}, dus feestdagen op een vrije dag komen er niet bij. Koppel er een onder Planning → Werknemers.",
+    earnedDaysNote: "{counter} {n}: feestdagen op een vrije dag — {days}.",
     countersSetStart: "Vul het startsaldo in aan het begin van het jaar.",
     countersLater: "Aangevraagde en goedgekeurde hoeveelheden komen uit de verlofaanvragen en het verlof dat op dagen in Prestaties staat.",
     previousYear: "Vorig jaar",
@@ -640,7 +644,7 @@ function CountersSection({ employeeId, canManage }: { employeeId: string; canMan
                 <th>{t("counter")}</th>
                 <th className="hide-mobile">{t("payrollCode")}</th>
                 <th className="num">{t("start")}</th>
-                <th className="num hide-mobile" title={t("earnedTitle")}>{t("earned")}</th>
+                <th className="num" title={t("earnedTitle")}>{t("earned")}</th>
                 <th className="num hide-mobile">{t("requested")}</th>
                 <th className="num hide-mobile">{t("approved")}</th>
                 <th className="num">{t("remaining")}</th>
@@ -661,7 +665,7 @@ function CountersSection({ employeeId, canManage }: { employeeId: string; canMan
                     )}
                   </td>
                   <td className="num">{fmt(x.openingBalance)}</td>
-                  <td className="num hide-mobile">{x.earned > 0 ? `+${fmt(x.earned)}` : fmt(x.earned)}</td>
+                  <td className="num">{x.earned > 0 ? `+${fmt(x.earned)}` : fmt(x.earned)}</td>
                   <td className="num hide-mobile">{fmt(x.requested)}</td>
                   <td className="num hide-mobile">{fmt(x.approved)}</td>
                   <td className="num">
@@ -674,6 +678,24 @@ function CountersSection({ employeeId, canManage }: { employeeId: string; canMan
           </table>
         </div>
       )}
+      {counters.data
+        ?.filter((x) => x.holidaysLinked === false)
+        .map((x) => (
+          <Alert key={x.type} kind="info">
+            {t("noHolidayTemplate", { year })}
+          </Alert>
+        ))}
+      {counters.data
+        ?.filter((x) => x.earnedDays?.length)
+        .map((x) => (
+          <p key={x.type} className="caption" style={{ marginTop: 8 }}>
+            {t("earnedDaysNote", {
+              counter: cat.counter(x.type, x.label),
+              n: `+${x.earnedDays!.length}`,
+              days: x.earnedDays!.map((d) => `${f.date(d.date)} ${d.name}`).join(", "),
+            })}
+          </p>
+        ))}
       {editing && <StartBalanceDialog employeeId={employeeId} counter={editing} onClose={() => setEditing(null)} />}
     </>
   );

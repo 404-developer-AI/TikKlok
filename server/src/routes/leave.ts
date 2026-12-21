@@ -21,6 +21,7 @@ import {
   type LeaveRequestStatus,
 } from "@tikklok/shared";
 import { and, asc, desc, eq, inArray, isNotNull } from "drizzle-orm";
+import { todayLocal } from "../time/model.js";
 import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { assertPermission, requirePermission } from "../auth/rbac.js";
@@ -181,8 +182,9 @@ export const leaveRoutes: FastifyPluginAsync = async (app) => {
   // --- Own leave ------------------------------------------------------------
 
   app.get("/api/leave/me", { preHandler: requirePermission("leave.request") }, async (req) => {
+    await assertPermission(req.user!.id, "leave.request");
     const employeeId = await employeeOfUser(req.user!.id);
-    const year = z.object({ year: z.coerce.number().int().min(2000).max(2100).optional() }).parse(req.query).year ?? new Date().getFullYear();
+    const year = z.object({ year: z.coerce.number().int().min(2000).max(2100).optional() }).parse(req.query).year ?? Number(todayLocal().slice(0, 4));
     if (!employeeId) return { employeeId: null, year, counters: [], requests: [] };
     const rows = await db
       .select()
@@ -194,6 +196,7 @@ export const leaveRoutes: FastifyPluginAsync = async (app) => {
   });
 
   app.post("/api/leave/preview", { preHandler: requirePermission("leave.request") }, async (req): Promise<LeavePreviewDto> => {
+    await assertPermission(req.user!.id, "leave.request");
     const body = RequestBody.parse(req.body);
     const employeeId = await ownEmployee(req);
     const days = await requestDays(employeeId, body.from, body.to, body.portion, body.minutes ?? null);
@@ -259,10 +262,14 @@ export const leaveRoutes: FastifyPluginAsync = async (app) => {
     const employeeId = await ownEmployee(req);
     const original = await loadRequest(id);
     if (original.employeeId !== employeeId) throw forbidden("leaveNotOwn");
-    if (original.kind !== "take" || original.status !== "approved") throw conflict("leaveNotApproved", "not_approved");
     let row: RequestRow;
     try {
-      [row] = (await db
+      row = await db.transaction(async (tx) => {
+        // Same lock as approving: the original cannot be cancelled in between.
+        await lockEmployeeLeave(tx, employeeId);
+        const [current] = await tx.select().from(schema.leaveRequests).where(eq(schema.leaveRequests.id, id));
+        if (current?.kind !== "take" || current.status !== "approved") throw conflict("leaveNotApproved", "not_approved");
+        const [inserted] = (await tx
         .insert(schema.leaveRequests)
         .values({
           employeeId,
@@ -277,6 +284,8 @@ export const leaveRoutes: FastifyPluginAsync = async (app) => {
           createdBy: req.user!.id,
         })
         .returning()) as [RequestRow];
+        return inserted;
+      });
     } catch (err) {
       // One pending cancellation per approved request (partial unique index).
       if ((err as { code?: string }).code === "23505" || (err as { cause?: { code?: string } }).cause?.code === "23505") {
@@ -303,6 +312,7 @@ export const leaveRoutes: FastifyPluginAsync = async (app) => {
   });
 
   app.get("/api/leave/pending-count", { preHandler: requirePermission("leave.approve") }, async (req) => {
+    await assertPermission(req.user!.id, "leave.approve");
     const own = await employeeOfUser(req.user!.id);
     const rows = await db
       .select({ employeeId: schema.leaveRequests.employeeId })
@@ -424,7 +434,8 @@ export const leaveRoutes: FastifyPluginAsync = async (app) => {
 
   // --- E-mail settings ------------------------------------------------------
 
-  app.get("/api/admin/settings/leave-mail", { preHandler: requirePermission("settings.manage") }, async (): Promise<LeaveMailSettings> => {
+  app.get("/api/admin/settings/leave-mail", { preHandler: requirePermission("settings.manage") }, async (req): Promise<LeaveMailSettings> => {
+    await assertPermission(req.user!.id, "settings.manage");
     return getSetting("leaveMail");
   });
 

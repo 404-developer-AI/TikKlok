@@ -61,6 +61,13 @@ export async function runAutoClockOut(now = new Date()): Promise<number> {
         await tx.execute(sql`SELECT 1 FROM time_punches WHERE employee_id = ${o.employeeId} AND at > ${o.at} AND at <= ${closeAt} LIMIT 1`)
       ).rows;
       if (between.length) return false;
+      // An approved day stays as it was approved.
+      const approved = (
+        await tx.execute(
+          sql`SELECT 1 FROM time_days WHERE employee_id = ${o.employeeId} AND date = ${localParts(o.at).date} AND approved_at IS NOT NULL`,
+        )
+      ).rows;
+      if (approved.length) return false;
       await tx.insert(schema.timePunches).values({ employeeId: o.employeeId, at: closeAt, kind: "out", auto: true });
       return true;
     });

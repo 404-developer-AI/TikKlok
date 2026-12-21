@@ -202,7 +202,9 @@ export function computeDay(
       date > today ||
       (date === today && !(calcEnd && times[times.length - 1]?.kind !== "in") && !(times.length === 0 && leaveMinutes > 0))
         ? 0
-        : workedMinutes + leaveMinutes - plannedMinutes,
+        : // Leave only fills the planned time that was not worked: leave on a worked
+          // day, or more leave than planned, never turns into overtime.
+          workedMinutes + Math.min(leaveMinutes, Math.max(0, plannedMinutes - workedMinutes)) - plannedMinutes,
     note: row?.note ?? "",
     approved: Boolean(row?.approvedAt),
     approvedBy: approverName,
@@ -341,18 +343,23 @@ export function computeDays(data: EmployeeTimeData, dates: string[], today = tod
  * Public holidays of a year that fall on a day the employee does not work
  * (no planned blocks): each one adds a day to the paid public holiday counter.
  */
-export async function holidayReplacementDays(employeeId: string, year: number): Promise<number> {
+export async function holidayReplacementDays(
+  employeeId: string,
+  year: number,
+): Promise<{ days: { date: string; name: string }[]; linked: boolean }> {
   const from = `${year}-01-01`;
   const to = `${year}-12-31`;
   const [assignments, holidays] = await Promise.all([loadAssignments([employeeId], from, to), loadHolidays([employeeId], [year])]);
   const list = assignments.get(employeeId) ?? [];
-  let n = 0;
-  for (const date of holidays.get(employeeId)?.keys() ?? []) {
+  const days: { date: string; name: string }[] = [];
+  for (const [date, name] of holidays.get(employeeId) ?? []) {
     if (!date.startsWith(String(year))) continue;
     // A date outside every planning period falls back to the weekend.
     const covered = list.some((a) => a.validFrom <= date && (a.validTo === null || a.validTo >= date));
     const off = covered ? blocksFor(list, date).length === 0 : weekdayOf(date) >= 6;
-    if (off) n++;
+    if (off) days.push({ date, name });
   }
-  return n;
+  days.sort((a, b) => a.date.localeCompare(b.date));
+  // A linked template shows up in the map even when it has no days.
+  return { days, linked: holidays.has(employeeId) };
 }

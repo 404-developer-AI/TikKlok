@@ -185,6 +185,10 @@ export interface CounterDto {
    * days, in hours. Can be negative for recuperation.
    */
   earned: number;
+  /** Paid public holiday only: the public holidays on a day off that make up `earned`. */
+  earnedDays?: { date: string; name: string }[];
+  /** Paid public holiday only: whether a holiday template is linked for this year. */
+  holidaysLinked?: boolean;
   /** Filled by the leave module (planned); 0 until then. */
   requested: number;
   approved: number;
