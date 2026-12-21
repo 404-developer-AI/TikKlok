@@ -3,6 +3,18 @@
 Versions older than the three most recent ones, moved here from
 [CHANGELOG.md](../CHANGELOG.md). Newest first, same format.
 
+## [0.5.0] - 2026-12-21
+
+### Added
+
+- *Planning → Counters*: automatic counter increases. A rule adds an amount to a counter at the start of every month (for example one ADV day of 8 hours on Paid compensatory rest), for every employee, only the ones you tick or everyone except them. Turn a rule on or off, follow what it added per month, and undo or restore a month. The employee's counters show the increases per month. New permission `employees.accruals` (HR role).
+- *Leave* shows your counters of this year and of next year, so leave for next year can be planned against next year's balance (for example public holidays of next year that fall on a weekend). The home page shows next year once something is on it.
+- *Settings → Leave e-mails*: choose who gets new leave requests and cancellations, everyone who may approve leave (as before) or only the people you tick.
+
+### Fixed
+
+- The leave request form showed the balances of this year for a request in another year; the balance next to each counter now follows the year of the start date.
+
 ## [0.4.0] - 2026-12-21
 
 ### Added
@@ -120,6 +132,7 @@ Do not install this version; use 0.2.1.
 - CI: typecheck, build, check that migrations match the schema, check for real e-mail addresses and secrets, gitleaks.
 - Documentation: architecture, deployment, roadmap, changelog, CLAUDE.md.
 
+[0.5.0]: https://github.com/404-developer-AI/TikKlok/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/404-developer-AI/TikKlok/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/404-developer-AI/TikKlok/compare/v0.2.4...v0.3.0
 [0.2.4]: https://github.com/404-developer-AI/TikKlok/compare/v0.2.3...v0.2.4

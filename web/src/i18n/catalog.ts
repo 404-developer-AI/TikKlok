@@ -46,6 +46,14 @@ const PERMISSIONS_NL: Record<PermissionKey, { label: string; description: string
     label: "Automatische tellerverhogingen beheren",
     description: "Regels instellen die elke maand iets bij een teller van werknemers optellen (bijvoorbeeld één ADV-dag op betaalde inhaalrust), ze opvolgen en een maand ongedaan maken.",
   },
+  "employees.calendar": {
+    label: "Een Microsoft 365-agenda koppelen",
+    description: "De agenda van een werknemer kiezen waarin verlofaanvragen en feestdagen gezet worden.",
+  },
+  "employees.calendar.holidays": {
+    label: "Feestdagen naar agenda's syncen",
+    description: "De feestdagen op werkdagen zien die nog niet in de agenda van werknemers staan, en ze toevoegen.",
+  },
   "employees.documents.view": { label: "Documenten bekijken", description: "De documenten van een werknemer bekijken en downloaden." },
   "employees.documents.manage": { label: "Documenten beheren", description: "Documenten van een werknemer uploaden en verwijderen." },
   "equipment.view": {

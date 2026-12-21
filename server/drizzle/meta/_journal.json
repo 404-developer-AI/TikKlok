@@ -85,6 +85,13 @@
       "when": 1797861440020,
       "tag": "0011_accrual_release_day",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797863512699,
+      "tag": "0012_calendar_sync",
+      "breakpoints": true
     }
   ]
 }

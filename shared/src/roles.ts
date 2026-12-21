@@ -52,6 +52,8 @@ export const BUILT_IN_ROLES: readonly BuiltInRoleDef[] = [
       "employees.import",
       "employees.counters",
       "employees.accruals",
+      "employees.calendar",
+      "employees.calendar.holidays",
       "employees.documents.view",
       "employees.documents.manage",
       "equipment.view",

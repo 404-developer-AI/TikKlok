@@ -59,6 +59,20 @@ export const PERMISSIONS = [
     requires: ["employees.view"],
   },
   {
+    key: "employees.calendar",
+    group: "Employees",
+    label: "Link a Microsoft 365 calendar",
+    description: "Choose the calendar of an employee that leave requests and public holidays are written to.",
+    requires: ["employees.view"],
+  },
+  {
+    key: "employees.calendar.holidays",
+    group: "Employees",
+    label: "Sync public holidays to calendars",
+    description: "See the public holidays on working days that are not in employees' calendars yet, and add them.",
+    requires: ["employees.view"],
+  },
+  {
     key: "employees.documents.view",
     group: "Employees",
     label: "View documents",

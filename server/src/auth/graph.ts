@@ -1,10 +1,10 @@
 /**
- * Microsoft Graph (app-only) for reading users from Entra ID and sending the
- * leave e-mails.
+ * Microsoft Graph (app-only) for reading users from Entra ID, sending the
+ * leave e-mails and writing leave and public holidays to calendars.
  *
  * Uses the same app registration as sign-in. It needs the **application**
- * permissions `User.Read.All` and, for leave e-mails, `Mail.Send`, with admin
- * consent (see docs/DEPLOYMENT.md).
+ * permissions `User.Read.All`, for leave e-mails `Mail.Send` and for
+ * calendars `Calendars.ReadWrite`, with admin consent (see docs/DEPLOYMENT.md).
  */
 import * as oidc from "openid-client";
 import { decrypt } from "../lib/crypto.js";
@@ -98,6 +98,90 @@ export async function sendMail(from: string, to: string, subject: string, text: 
   });
   if (res.status === 401 || res.status === 403 || res.status === 404) throw new HttpError(502, "graph_forbidden", "mailForbidden");
   if (!res.ok) throw new HttpError(502, "graph_error", "mailFailed", { status: res.status });
+}
+
+// --- Calendars --------------------------------------------------------------
+
+export interface GraphCalendar {
+  id: string;
+  name: string;
+  isDefaultCalendar: boolean;
+  canEdit: boolean;
+}
+
+/** An all-day event; no categories, so Outlook shows it in its default color. */
+export interface CalendarEvent {
+  subject: string;
+  /** First day, "YYYY-MM-DD". */
+  from: string;
+  /** Last day, "YYYY-MM-DD" (inclusive). */
+  to: string;
+  showAs: "tentative" | "oof";
+}
+
+function nextDay(date: string): string {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+}
+
+function eventBody(e: CalendarEvent) {
+  return {
+    subject: e.subject,
+    body: { contentType: "Text", content: "" },
+    isAllDay: true,
+    start: { dateTime: `${e.from}T00:00:00`, timeZone: "Europe/Brussels" },
+    end: { dateTime: `${nextDay(e.to)}T00:00:00`, timeZone: "Europe/Brussels" },
+    showAs: e.showAs,
+    isReminderOn: false,
+    categories: [],
+  };
+}
+
+async function calendarCall(method: string, url: string, body?: unknown): Promise<Response> {
+  const res = await fetch(url, {
+    method,
+    headers: { Authorization: `Bearer ${await accessToken()}`, ...(body ? { "Content-Type": "application/json" } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (res.status === 401 || res.status === 403) throw new HttpError(502, "graph_forbidden", "calendarForbidden");
+  return res;
+}
+
+/** The calendars of a mailbox (`user` is the Entra object id or e-mail address). */
+export async function listCalendars(user: string): Promise<GraphCalendar[]> {
+  const res = await calendarCall("GET", `${GRAPH}/users/${encodeURIComponent(user)}/calendars?$select=id,name,isDefaultCalendar,canEdit&$top=100`);
+  if (res.status === 404) throw new HttpError(404, "graph_not_found", "calendarNoMailbox");
+  if (!res.ok) throw new HttpError(502, "graph_error", "graphError", { status: res.status });
+  const data = (await res.json()) as { value: GraphCalendar[] };
+  return data.value;
+}
+
+/** Creates an event; returns its id. */
+export async function createEvent(user: string, calendarId: string, e: CalendarEvent): Promise<string> {
+  const res = await calendarCall(
+    "POST",
+    `${GRAPH}/users/${encodeURIComponent(user)}/calendars/${encodeURIComponent(calendarId)}/events`,
+    eventBody(e),
+  );
+  if (res.status === 404) throw new HttpError(404, "graph_not_found", "calendarNotFound");
+  if (!res.ok) throw new HttpError(502, "graph_error", "graphError", { status: res.status });
+  return ((await res.json()) as { id: string }).id;
+}
+
+/** Changes an event; false when it no longer exists (deleted in Outlook). */
+export async function updateEvent(user: string, eventId: string, e: CalendarEvent): Promise<boolean> {
+  const res = await calendarCall("PATCH", `${GRAPH}/users/${encodeURIComponent(user)}/events/${encodeURIComponent(eventId)}`, eventBody(e));
+  if (res.status === 404) return false;
+  if (!res.ok) throw new HttpError(502, "graph_error", "graphError", { status: res.status });
+  return true;
+}
+
+/** Deletes an event; an event that is already gone counts as deleted. */
+export async function deleteEvent(user: string, eventId: string): Promise<void> {
+  const res = await calendarCall("DELETE", `${GRAPH}/users/${encodeURIComponent(user)}/events/${encodeURIComponent(eventId)}`);
+  if (res.status === 404 || res.status === 410) return;
+  if (!res.ok) throw new HttpError(502, "graph_error", "graphError", { status: res.status });
 }
 
 export function emailOf(u: GraphUser): string {

@@ -81,7 +81,10 @@ Notes:
       fill in the sending mailbox under **Settings → Leave e-mails** and use
       **Send test mail to me**. `Mail.Send` lets the app send as any mailbox in
       the tenant; to limit it to the one mailbox, add an Exchange Online
-      application access policy (`New-ApplicationAccessPolicy`).
+      application access policy (`New-ApplicationAccessPolicy`). To write
+      leave and public holidays to calendars, also add the application
+      permission `Calendars.ReadWrite` (and grant consent again), then link a
+      calendar per employee under **Employees → the employee → Calendar**.
    4. Copy the *Directory (tenant) ID* and *Application (client) ID*.
    5. Enter all three, click **Test connection**, tick **Turn on Microsoft
       sign-in**, and save.

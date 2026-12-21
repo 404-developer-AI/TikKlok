@@ -23,6 +23,7 @@ import { common } from "../i18n/common";
 import { api, errorMessage } from "../lib/api";
 import { can } from "../lib/auth";
 import { useFormat } from "../lib/format";
+import { CalendarSection } from "./EmployeeCalendar";
 import { EquipmentSection } from "./EmployeeEquipment";
 
 const messages = defineMessages({
@@ -36,6 +37,7 @@ const messages = defineMessages({
     sectionCounters: "Counters",
     sectionEquipment: "Equipment",
     sectionDocuments: "Documents",
+    sectionCalendar: "Calendar",
     // Personal data
     firstName: "First name",
     lastName: "Last name",
@@ -138,6 +140,7 @@ const messages = defineMessages({
     sectionCounters: "Tellers",
     sectionEquipment: "Materiaal",
     sectionDocuments: "Documenten",
+    sectionCalendar: "Agenda",
     firstName: "Voornaam",
     lastName: "Achternaam",
     workEmail: "Werk-e-mail",
@@ -254,6 +257,7 @@ const SECTIONS: Section[] = [
   { path: "counters", label: "sectionCounters", icon: "bar_chart" },
   { path: "equipment", label: "sectionEquipment", icon: "devices", permission: "equipment.view" },
   { path: "documents", label: "sectionDocuments", icon: "description", permission: "employees.documents.view" },
+  { path: "calendar", label: "sectionCalendar", icon: "calendar_month", permission: "employees.calendar" },
 ];
 
 export function EmployeeDetailPage({ me }: { me: MeResponse }) {
@@ -323,6 +327,7 @@ export function EmployeeDetailPage({ me }: { me: MeResponse }) {
             {can(me, "employees.documents.view") && (
               <Route path="documents" element={<DocumentsSection employeeId={e.id} canManage={can(me, "employees.documents.manage")} />} />
             )}
+            {can(me, "employees.calendar") && <Route path="calendar" element={<CalendarSection employeeId={e.id} />} />}
             <Route path="*" element={<Navigate to={`${base}/personal`} replace />} />
           </Routes>
         </div>

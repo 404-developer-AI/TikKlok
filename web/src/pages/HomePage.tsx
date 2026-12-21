@@ -1,5 +1,6 @@
 import { defineMessages, type MeResponse } from "@tikklok/shared";
 import { Link } from "react-router";
+import { HolidaySyncCard } from "../components/HolidaySyncCard";
 import { LeaveCounters, hasBalance, useMyLeave } from "../components/LeaveCounters";
 import { Alert, Icon, PageHeader } from "../components/ui";
 import { useCatalog } from "../i18n/catalog";
@@ -42,6 +43,7 @@ export function HomePage({ me }: { me: MeResponse }) {
     <>
       <PageHeader title={t("welcome", { name: firstName })} subtitle={me.organizationName} />
       {can(me, "leave.request") && <LeaveCard />}
+      {can(me, "employees.calendar.holidays") && <HolidaySyncCard />}
       {me.isAdmin && me.user.authMethod === "local" && (
         <Alert kind="info">
           {t("localAdminBefore")} <Link to="/admin/settings">{t("settings")}</Link> {t("localAdminAfter")}

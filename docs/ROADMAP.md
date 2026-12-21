@@ -56,7 +56,7 @@ Status: ✅ done · 🔨 in progress · ⏳ planned · ❓ to decide
 - ✅ Counters on the home page (only those not at 0)
 - ✅ E-mail notifications (Microsoft Graph, mailbox set in Settings)
 - ⏳ Team calendar
-- ❓ Sync approved leave to Outlook calendars
+- ✅ Sync leave requests and public holidays to Microsoft 365 calendars (calendar per employee)
 
 ## 0.5 — Reporting ⏳
 

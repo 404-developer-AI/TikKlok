@@ -32,6 +32,7 @@ import { HttpError, badRequest, conflict, forbidden, notFound } from "../lib/err
 import { tr } from "../lib/messages.js";
 import { getSetting, setSetting } from "../lib/settings.js";
 import { approvers, notifyDecision, notifyNewRequest, sendTestMail } from "../leave/mail.js";
+import { queueLeaveSync } from "../calendar/sync.js";
 import { assertDaysOpen, assertRoom, countersFor, lockEmployeeLeave, plannedMinutes, requestDays, unitOf } from "../leave/model.js";
 
 type RequestRow = typeof schema.leaveRequests.$inferSelect;
@@ -242,6 +243,7 @@ export const leaveRoutes: FastifyPluginAsync = async (app) => {
     });
     await audit(req, "leave.requested", { type: "leave_request", id: row.id }, { employeeId, after: auditView(row) });
     notifyNewRequest(req.log, row, req.user!.displayName, req.user!.id);
+    queueLeaveSync(req.log, row.id);
     return (await toDtos([row]))[0];
   });
 
@@ -260,6 +262,7 @@ export const leaveRoutes: FastifyPluginAsync = async (app) => {
       throw existing.employeeId !== employeeId ? forbidden("leaveNotOwn") : conflict("leaveNotPending", "not_pending");
     }
     await audit(req, "leave.withdrawn", { type: "leave_request", id }, { employeeId, before: { status: "pending" }, after: { status: "withdrawn" } });
+    queueLeaveSync(req.log, id);
     return { ok: true };
   });
 
@@ -387,6 +390,7 @@ export const leaveRoutes: FastifyPluginAsync = async (app) => {
     });
     const person = await employeePerson(decided.employeeId);
     notifyDecision(req.log, decided, person, approved, req.user!.displayName, note);
+    queueLeaveSync(req.log, decided.id);
     return (await toDtos([decided]))[0];
   }
 

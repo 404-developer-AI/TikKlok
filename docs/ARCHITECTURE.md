@@ -454,8 +454,30 @@ day, counter usage), `server/src/leave/mail.ts`, `server/src/routes/leave.ts`,
   never makes it fail; failures are logged and audited as `leave.mail_failed`.
   The Dutch counter names live in `COUNTER_LABELS_NL` (shared) because the
   server needs them for these mails.
+- **Calendar** (`server/src/calendar/sync.ts`, Graph application permission
+  `Calendars.ReadWrite`): `employees.calendar` links one calendar of the
+  employee's mailbox (Entra object id, else e-mail) under *Employees → the
+  employee → Calendar*; the dropdown only offers calendars TikKlok may write
+  to. Every leave request (`take`) gets one all-day event, tracked in
+  `calendar_events` (`leave_request_id` unique): pending → "Reserved: leave
+  requested" (tentative), approved → "Leave / counter" (out of office),
+  refused, withdrawn or cancelled → deleted; half days and hours get a
+  suffix. Titles follow the employee's language. No categories, so Outlook
+  shows the default color. Sync runs after the change is saved and never
+  makes it fail; the last failure is kept as a message key in `error`, shown
+  on the employee's Calendar section, and a job retries every 10 minutes
+  (also missing events of requests still to come, for example right after a
+  calendar is linked). An event deleted in Outlook is made again at the next
+  change. Unlinking stops new events; existing ones stay. Day corrections by
+  HR (`leave.day_changed`) are not written to the calendar.
+- **Public holidays to calendars** (`employees.calendar.holidays`): the home
+  page lists, per employee with a linked calendar, the public holidays from
+  today to the end of next year that fall on a planned working day and are
+  not in `calendar_events` yet; *Sync* adds an all-day event named after the
+  holiday (out of office), after which it leaves the list.
 - Audit: `leave.requested`, `leave.withdrawn`, `leave.cancel_requested`,
-  `leave.approved`, `leave.refused`, `leave.day_changed`, `leave.mail_test`.
+  `leave.approved`, `leave.refused`, `leave.day_changed`, `leave.mail_test`,
+  `employee.calendar_changed`, `employee.calendar_holidays_synced`.
 
 ## Data and time
 

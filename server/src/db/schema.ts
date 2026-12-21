@@ -209,6 +209,10 @@ export const employees = pgTable("employees", {
   idCardNumberEnc: text("id_card_number_enc"),
   ibanEnc: text("iban_enc"),
 
+  // Microsoft 365 calendar that leave and public holidays are written to (null = none)
+  calendarId: text("calendar_id"),
+  calendarName: text("calendar_name").notNull().default(""),
+
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
@@ -578,5 +582,39 @@ export const counterAccruals = pgTable(
   (t) => [
     uniqueIndex("counter_accruals_employee_rule_month_idx").on(t.employeeId, t.ruleId, t.month),
     index("counter_accruals_employee_year_idx").on(t.employeeId, t.year),
+  ],
+);
+
+/**
+ * Events TikKlok wrote to an employee's Microsoft 365 calendar: one per leave
+ * request (kept in step with its status) and one per synced public holiday.
+ */
+export const calendarEvents = pgTable(
+  "calendar_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    employeeId: uuid("employee_id")
+      .notNull()
+      .references(() => employees.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(),
+    leaveRequestId: uuid("leave_request_id").references(() => leaveRequests.id, { onDelete: "cascade" }),
+    holidayDate: date("holiday_date"),
+    holidayName: text("holiday_name").notNull().default(""),
+    /** Mailbox (Entra object id or e-mail address) and calendar the event was made in. */
+    mailbox: text("mailbox").notNull(),
+    calendarId: text("calendar_id").notNull(),
+    /** Graph event id; null while it could not be made yet. */
+    eventId: text("event_id"),
+    /** What the event shows: `pending`, `approved` or `holiday`. */
+    state: text("state").notNull(),
+    /** Message key of the last failure, empty when the last sync worked. */
+    error: text("error").notNull().default(""),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex("calendar_events_leave_uq").on(t.leaveRequestId),
+    uniqueIndex("calendar_events_holiday_uq").on(t.employeeId, t.holidayDate),
+    check("calendar_events_kind", sql`${t.kind} IN ('leave', 'holiday')`),
   ],
 );
